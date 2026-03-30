@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>bts_v2 소셜 데이터 리포트</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/wordcloud@1.2.2/src/wordcloud2.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#0a0f1e;color:#e2e8f0;min-height:100vh}
+
+/* ── Header ── */
+.header{background:linear-gradient(135deg,#1e3a5f,#0f2744);padding:40px 32px 32px;border-bottom:1px solid #1e3a5f}
+.header h1{font-size:2rem;font-weight:800;color:#f8fafc;margin-bottom:8px}
+.header .meta{color:#94a3b8;font-size:.9rem;display:flex;gap:20px;flex-wrap:wrap;margin-bottom:20px}
+.header .meta span{display:flex;align-items:center;gap:6px}
+.source-badges{display:flex;gap:8px;flex-wrap:wrap}
+.badge{padding:4px 12px;border-radius:9999px;font-size:.75rem;font-weight:600;border:1px solid}
+.badge-naver{background:rgba(3,199,90,.15);border-color:#03c75a;color:#03c75a}
+.badge-youtube{background:rgba(255,0,0,.15);border-color:#ff4444;color:#ff4444}
+.badge-x{background:rgba(255,255,255,.1);border-color:#aaa;color:#aaa}
+
+/* ── Story Banner ── */
+.story-banner{background:#1e293b;border-left:4px solid #38bdf8;padding:20px 24px;margin:24px 32px;border-radius:0 12px 12px 0;font-size:1rem;line-height:1.8;color:#cbd5e1}
+.story-banner strong{color:#38bdf8}
+
+/* ── Layout ── */
+.main{padding:24px 32px;display:flex;flex-direction:column;gap:24px}
+.section-title{font-size:.75rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.1em;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.section-title::after{content:'';flex:1;height:1px;background:#1e293b}
+
+/* ── KPI ── */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.kpi{background:#1e293b;border-radius:12px;padding:20px;border:1px solid #334155;position:relative;overflow:hidden}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.kpi-blue::before{background:#38bdf8}
+.kpi-green::before{background:#34d399}
+.kpi-amber::before{background:#fbbf24}
+.kpi-purple::before{background:#a78bfa}
+.kpi-value{font-size:2rem;font-weight:800;color:#f8fafc;line-height:1}
+.kpi-label{font-size:.8rem;color:#64748b;margin-top:6px}
+.kpi-sub{font-size:.75rem;color:#94a3b8;margin-top:4px}
+
+/* ── Chart boxes ── */
+.card{background:#1e293b;border-radius:12px;border:1px solid #334155;overflow:hidden}
+.card-header{padding:16px 20px;border-bottom:1px solid #334155;display:flex;align-items:center;justify-content:space-between}
+.card-title{font-size:.95rem;font-weight:600;color:#e2e8f0}
+.card-desc{font-size:.78rem;color:#64748b;margin-top:2px}
+.card-body{padding:20px}
+.chart{width:100%;height:340px}
+.chart-lg{width:100%;height:420px}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+/* ── Emotion words ── */
+.emotion-section{padding:0 20px 20px}
+.emotion-row{display:flex;gap:16px;margin-top:8px;flex-wrap:wrap}
+.emotion-group{flex:1;min-width:180px}
+.emotion-group h4{font-size:.75rem;font-weight:600;margin-bottom:8px}
+.emotion-group.pos h4{color:#34d399}
+.emotion-group.neg h4{color:#f87171}
+.emotion-chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:3px 10px;border-radius:9999px;font-size:.75rem;border:1px solid}
+.chip-pos{background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.4);color:#34d399}
+.chip-neg{background:rgba(248,113,113,.1);border-color:rgba(248,113,113,.4);color:#f87171}
+
+/* ── Knowledge graph ── */
+.graph-layout{display:grid;grid-template-columns:1fr 340px;gap:0}
+.graph-area{border-right:1px solid #334155}
+#chart-graph{width:100%;height:520px}
+.graph-panel{padding:20px;overflow-y:auto;max-height:520px}
+.graph-panel-default{color:#64748b;font-size:.85rem;text-align:center;padding-top:40px;line-height:1.8}
+.graph-panel-default .icon{font-size:2rem;margin-bottom:12px}
+.node-detail{display:none}
+.node-detail.active{display:block}
+.node-name{font-size:1.1rem;font-weight:700;color:#f8fafc;margin-bottom:4px}
+.node-cluster{font-size:.78rem;color:#94a3b8;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid #334155}
+.detail-section{margin-bottom:16px}
+.detail-label{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#64748b;margin-bottom:8px}
+.related-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.related-chip{padding:3px 10px;border-radius:9999px;font-size:.75rem;background:#0f172a;border:1px solid #334155;color:#94a3b8;cursor:pointer}
+.related-chip:hover{border-color:#38bdf8;color:#38bdf8}
+.sample-text{background:#0f172a;border-radius:8px;padding:10px 12px;font-size:.8rem;color:#cbd5e1;line-height:1.6;margin-bottom:6px;border-left:3px solid #334155}
+
+/* ── Spike reports ── */
+.spike-list{display:flex;flex-direction:column;gap:12px}
+.spike-card{background:#0f172a;border-radius:8px;padding:16px;border-left:4px solid #f59e0b}
+.spike-date{font-weight:700;color:#f59e0b;font-size:.85rem;margin-bottom:4px}
+.spike-trigger{font-size:1rem;font-weight:600;color:#f8fafc;margin-bottom:8px}
+.spike-explain{font-size:.85rem;color:#94a3b8;line-height:1.6;margin-bottom:10px}
+.spike-keywords{display:flex;gap:6px;flex-wrap:wrap}
+.spike-kw{padding:2px 8px;border-radius:9999px;font-size:.72rem;background:#1e293b;border:1px solid #334155;color:#94a3b8}
+
+/* ── Source breakdown ── */
+.source-bar{display:flex;height:8px;border-radius:9999px;overflow:hidden;margin:8px 0}
+.source-legend{display:flex;gap:16px;font-size:.78rem;color:#94a3b8;margin-top:6px}
+.source-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px}
+
+/* ── Modal ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:1000;display:none;align-items:center;justify-content:center}
+.modal-overlay.active{display:flex}
+.modal-box{background:#1e293b;border-radius:16px;width:min(700px,95vw);max-height:80vh;overflow:hidden;display:flex;flex-direction:column;border:1px solid #334155}
+.modal-header{padding:16px 20px;border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center}
+.modal-title{font-size:1rem;font-weight:700;color:#f8fafc}
+.modal-close{cursor:pointer;color:#64748b;font-size:1.2rem;background:none;border:none}
+.modal-body{overflow-y:auto;padding:16px;flex:1}
+.modal-item{background:#0f172a;border-radius:8px;padding:12px;margin-bottom:8px;border-left:3px solid #334155}
+.modal-item-meta{font-size:.72rem;margin-bottom:6px;display:flex;gap:8px}
+.modal-item-text{font-size:.85rem;color:#cbd5e1;line-height:1.6}
+
+/* ── Spike outlier ── */
+.extreme-spike{border-left-color:#ef4444 !important}
+.extreme-badge{background:#ef4444;color:#fff;font-size:.68rem;padding:2px 8px;border-radius:9999px;font-weight:700;margin-left:8px}
+
+/* ── Insight card ── */
+.insight-card{background:linear-gradient(135deg,#1e3a5f,#0f2744);border:1px solid #2563eb;border-radius:12px;padding:20px;margin-bottom:16px}
+.insight-title{font-size:.85rem;font-weight:700;color:#60a5fa;margin-bottom:12px}
+.insight-item{font-size:.82rem;color:#cbd5e1;line-height:1.7;padding-left:12px;border-left:2px solid #3b82f6;margin-bottom:8px}
+
+/* ── Word cloud ── */
+.wc-toggle-btn{font-size:.72rem;padding:4px 10px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#94a3b8;cursor:pointer}
+.wc-toggle-btn:hover{border-color:#38bdf8;color:#38bdf8}
+#wc-canvas-wrap{display:none;width:100%;height:280px;position:relative}
+
+footer{text-align:center;color:#334155;font-size:.72rem;padding:24px;border-top:1px solid #1e293b;margin-top:8px}
+
+@media(max-width:900px){
+  .two-col{grid-template-columns:1fr}
+  .graph-layout{grid-template-columns:1fr}
+  .graph-panel{max-height:300px;border-top:1px solid #334155}
+  .header{padding:24px 16px}
+  .main{padding:16px}
+}
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<div class="header">
+  <h1>"bts_v2" 소셜 데이터 분석 리포트</h1>
+  <div class="meta">
+    <span>📅 수집기간: 기존 CSV 사용</span>
+    <span>🔍 분석일: 2026-03-30</span>
+    <span>📊 총 4,167건</span>
+  </div>
+  <div class="source-badges">
+    <span class="badge badge-naver">네이버 뉴스 3,211건</span><span class="badge badge-youtube">YouTube 댓글 956건</span>
+  </div>
+</div>
+
+<!-- ── STORY BANNER ── -->
+<div class="story-banner" id="story-text">
+  <strong>📖 리포트 요약</strong> &nbsp; 방탄소년단(BTS)의 컴백은 새 앨범 '아리랑'과 광화문 무료 공연으로 전 세계적인 열풍을 일으켰습니다. 특히 빌보드 및 영국 차트 1위, 넷플릭스 생중계 등 압도적인 글로벌 성공을 거두며 팬들의 뜨거운 반응을 얻었지만, 광화문 일대의 전체 소비는 기대만큼 증가하지 않고 외국인과 젊은 층 위주로 재편되는 모습을 보였습니다. 멤버 뷔의 개인적인 이야기와 앨범 수록곡에 대한 관심, 그리고 삼성전자, 스포티파이 등과의 대규모 글로벌 협업 및 캠페인도 활발히 조명되었습니다.
+</div>
+
+<div class="main">
+
+  <!-- KPI -->
+  <div>
+    <div class="section-title">핵심 지표</div>
+    <div class="kpi-grid">
+      <div class="kpi kpi-blue">
+        <div class="kpi-value" id="kpi-total">4,167</div>
+        <div class="kpi-label">총 수집 건수</div>
+        <div class="kpi-sub">네이버 뉴스 + YouTube 댓글</div>
+      </div>
+      <div class="kpi kpi-green">
+        <div class="kpi-value" id="kpi-pos">—</div>
+        <div class="kpi-label">평균 긍정 비율</div>
+        <div class="kpi-sub">전체 군집 평균</div>
+      </div>
+      <div class="kpi kpi-amber">
+        <div class="kpi-value" id="kpi-spikes">—</div>
+        <div class="kpi-label">폭증 감지 일수</div>
+        <div class="kpi-sub">이동평균 2배 초과 기준</div>
+      </div>
+      <div class="kpi kpi-purple">
+        <div class="kpi-value" id="kpi-clusters">—</div>
+        <div class="kpi-label">주요 의견 군집</div>
+        <div class="kpi-sub">Gemini AI 분석</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 시계열 -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">📈 일별 언급량 동향</div>
+        <div class="card-desc">날짜별 실제 발행/게시 데이터 기준 — 수집량이 아닌 원본 날짜로 집계</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <!-- 출처별 비율 바 -->
+      <div style="margin-bottom:16px">
+        <div style="font-size:.78rem;color:#64748b;margin-bottom:4px">출처 구성</div>
+        <div class="source-bar" id="source-bar"></div>
+        <div class="source-legend" id="source-legend"></div>
+      </div>
+      <div id="chart-ts" class="chart-lg"></div>
+    </div>
+  </div>
+
+  <!-- 감정 분석 + 군집 -->
+  <div class="two-col">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">😊 군집별 감정 분석</div>
+          <div class="card-desc">실제 텍스트에서 추출한 감정 표현 포함</div>
+        </div>
+        <button class="wc-toggle-btn" id="wc-btn" onclick="toggleWordCloud()">☁️ 워드클라우드</button>
+      </div>
+      <div class="card-body" style="padding-bottom:0">
+        <div id="chart-sentiment" class="chart" style="height:280px"></div>
+        <div id="wc-canvas-wrap">
+          <canvas id="wc-canvas"></canvas>
+        </div>
+      </div>
+      <div class="emotion-section" id="emotion-words"></div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">🔵 의견 군집 분포</div>
+          <div class="card-desc">어떤 주제로 대화가 나뉘었나 (클릭하면 관련 텍스트 확인)</div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="chart-pie" class="chart" style="height:280px"></div>
+        <div id="cluster-stories" style="margin-top:16px;display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 지식 그래프 -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">🕸️ 키워드 관계 지식 그래프</div>
+        <div class="card-desc">노드를 클릭하면 연결된 키워드와 관련 내용을 오른쪽에서 확인할 수 있어요</div>
+      </div>
+    </div>
+    <div class="graph-layout">
+      <div class="graph-area">
+        <div id="chart-graph"></div>
+      </div>
+      <div class="graph-panel">
+        <div class="graph-panel-default" id="graph-default">
+          <div class="icon">👆</div>
+          <strong style="color:#94a3b8;display:block;margin-bottom:8px">노드를 클릭해보세요</strong>
+          키워드를 클릭하면<br>연결된 키워드와<br>관련 내용을 볼 수 있어요
+        </div>
+        <div class="node-detail" id="node-detail">
+          <div class="node-name" id="nd-name"></div>
+          <div class="node-cluster" id="nd-cluster"></div>
+          <div class="detail-section">
+            <div class="detail-label">연결된 키워드</div>
+            <div class="related-chips" id="nd-related"></div>
+          </div>
+          <div class="detail-section">
+            <div class="detail-label">실제 수집 텍스트</div>
+            <div id="nd-samples"></div>
+          </div>
+          <div class="detail-section" id="nd-emotion-section">
+            <div class="detail-label">감정 표현</div>
+            <div id="nd-emotions"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 폭증 분석 -->
+  <div class="card" id="spike-section" style="display:none">
+    <div class="card-header">
+      <div>
+        <div class="card-title">⚡ 언급 폭증 원인 분석</div>
+        <div class="card-desc">이동평균 대비 2배 이상 급증한 날의 결정적 원인</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="spike-list" id="spike-list"></div>
+    </div>
+  </div>
+
+</div>
+
+<footer>분석 엔진: Grok API (쿼리 확장) + Gemini gemini-2.5-flash (텍스트 분석) | 데이터 출처: 네이버 뉴스, YouTube | 2026-03-30</footer>
+
+<!-- ── MODAL ── -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal()">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title"></span>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ────────────────────────────────────────────────────────────────────────────
+// DATA
+// ────────────────────────────────────────────────────────────────────────────
+const CLUSTER_DATA    = {"clusters": [{"id": 1, "label": "컴백 성과", "positive_ratio": 0.95, "negative_ratio": 0.05, "positive_emotion_words": ["독보적 인기", "역대 최고 기록", "빌보드 정상 찍었다", "신기록 제조", "대기록", "또 역사 썼다", "압도적"], "negative_emotion_words": ["우려"], "keywords": ["빌보드", "아리랑", "1위", "신기록", "글로벌", "완전체", "컴백", "앨범"], "sample_texts": ["BTS '아리랑' 빌보드 정상 찍었다…통산 7번째 \"저희의 지금 공통점이 저희는 저희를 사랑한다는 것과 한국인이라는 것밖에 없는 것 같아요.\" 컴백과...", "방탄소년단(BTS), 3월 4주차 한터 주간차트 2관왕..독보적 인기 입증 한편, 방탄소년단(BTS / RM, 진, 슈가, 제이홉, 지민, 뷔, 정국)은 지난 20일 정규 5집 ‘ARIRANG(아리랑)’을 발매하며 3년 9개월 만에 완전체로 컴백했다.", "BTS, 신보 '아리랑'으로 애플 뮤직(Apple Music)서 역대 최고 기록 세웠다 그룹 방탄소년단(BTS)의 신보 '아리랑'(ARIRANG)이 발매와 동시에..."]}, {"id": 2, "label": "광화문 공연", "positive_ratio": 0.6, "negative_ratio": 0.4, "positive_emotion_words": ["뜨거운 열기", "글로벌 관심", "외국인 결제 급증", "흥행"], "negative_emotion_words": ["부정적 시각", "상업성", "소비 제자리걸음", "카드 사용 감소", "갑론을박"], "keywords": ["광화문", "공연", "콘서트", "외국인", "소비", "넷플릭스", "경제효과", "시청자"], "sample_texts": ["BTS 컴백 주말, 광화문 카드사용 0.5%↓…외국인 결제는 74%↑ 반면 BTS 컴백 주말 3일간 외국인 소비는 급증했다. 이 기간 외국인 카드승인액은 약 660만원으로 74.3% 늘었다.", "한류, 이젠 ‘글로벌 라이프스타일’ 중심으로 우뚝!…부정적 시각도 여... 한류 핵심 3대장 ‘음식·드라마·음악’ 1인당 월평균 소비 14.7시간·지출 16.6달러 부정적 영향으로 상업성·외부 요인 꼽혀 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 무료 복귀 공연 ‘BTS 컴백 라이브...", "지난 21일 서울 광화문 일대에서 진행된 'BTS 컴백 라이브: 아리랑(ARIRANG)'이 넷플릭스 단독으로 생중계된 영향이다. 공연이 열린 지난 21일 넷플릭스의 국내 일간활성이용자수(DAU)는 약 578만명으로 전날(약 369만명)..."]}, {"id": 3, "label": "앨범 & 멤버", "positive_ratio": 0.85, "negative_ratio": 0.15, "positive_emotion_words": ["잘생겼다", "화제", "기뻐한", "뛰어난 보컬", "강렬한 퍼포먼스", "깊어진 실력"], "negative_emotion_words": ["논란", "실패", "엄격한"], "keywords": ["뷔", "아리랑", "No. 29", "SWIM", "BTS 2.0", "다큐멘터리", "아버지 꿈", "진"], "sample_texts": ["“영어 하는 목소리도 잘생겼다” BTS 뷔, 영어 공부 삼매경 한편 뷔는 최근 방탄소년단 완전체로 컴백해 글로벌한 관심을 얻고 있다.", "BTS 신곡 'No. 29' 뜨자 경주 보문단지 설치미술 관심 급부상 컴백 열풍을 일으키고 있는 방탄소년단(BTS)의 정규 5집 수록곡 'No. 29'가 화제인 가운데 경주 보문관광단지에 설치된 대형 예술 작품 '환영(環影, Void Circle)'이 성덕대왕신종에 대한 완벽한 '예술적 오마주'를 이루며...", "BTS 넷플릭스 다큐 엔딩 'SWIM'스튜디오 영상 별도 공개하자 글로벌 팬덤... 넷플릭스가 BTS 다큐멘터리 《BTS: 더 리턴》의 피날레를 장식한 'SWIM' 스튜디오 라이브 영상을 별도..."]}, {"id": 4, "label": "협업 & 캠페인", "positive_ratio": 1.0, "negative_ratio": 0.0, "positive_emotion_words": ["성공적", "성황", "글로벌 파트너십", "열광", "들썩", "물들었다", "몰입형 경험"], "negative_emotion_words": [], "keywords": ["삼성전자", "스포티파이", "넷플릭스", "파트너십", "SWIMSIDE", "다큐멘터리", "글로벌"], "sample_texts": ["[재계 투데이] 삼성전자, 방탄소년단과 글로벌 파트너십 발표 外 ◆삼성전자, 방탄소년단과 글로벌 파트너십 발표 삼성전자가 27일 하이브(HYBE)와 글로벌 파트너십을 발표하고 전 세계에서 펼쳐지는 방탄소년단의 컴백 콘서트인 BTS WORLD TOUR 아리랑(ARIRANG)에서 협업한다....", "스포티파이, 방탄소년단 컴백 기념 캠페인 'SWIMSIDE' 뉴욕 이어 한국에... 스포티파이(Spotify)가 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인 ‘SWIMSIDE’의 대장정을 공개했다....", "뉴욕 이어 서울까지…BTS 팬 2000명 한강에 모였다 글로벌 음원 플랫폼 스포티파이가 그룹 '방탄소년단'(BTS) 컴백을 기념한 글로벌 캠페인 '스윔사이드(SWIMSIDE)'를 성공적으로 마쳤다고 30일 밝혔다."]}], "edges": [{"source": "BTS", "target": "컴백", "weight": 5}, {"source": "컴백", "target": "아리랑", "weight": 5}, {"source": "아리랑", "target": "빌보드 1위", "weight": 5}, {"source": "아리랑", "target": "신기록", "weight": 4}, {"source": "컴백", "target": "광화문 공연", "weight": 5}, {"source": "광화문 공연", "target": "넷플릭스 생중계", "weight": 4}, {"source": "광화문 공연", "target": "외국인 소비 증가", "weight": 4}, {"source": "BTS", "target": "삼성전자 파트너십", "weight": 3}, {"source": "BTS", "target": "스포티파이 SWIMSIDE", "weight": 4}, {"source": "BTS", "target": "글로벌 팬덤", "weight": 5}, {"source": "뷔", "target": "아버지 꿈", "weight": 3}, {"source": "아리랑", "target": "No. 29", "weight": 3}, {"source": "BTS", "target": "BTS 2.0", "weight": 3}, {"source": "광화문 공연", "target": "소비 변화", "weight": 3}, {"source": "BTS", "target": "다큐멘터리", "weight": 3}, {"source": "한류", "target": "글로벌 라이프스타일", "weight": 2}, {"source": "아리랑", "target": "영국 차트 1위", "weight": 4}], "story": "방탄소년단(BTS)의 컴백은 새 앨범 '아리랑'과 광화문 무료 공연으로 전 세계적인 열풍을 일으켰습니다. 특히 빌보드 및 영국 차트 1위, 넷플릭스 생중계 등 압도적인 글로벌 성공을 거두며 팬들의 뜨거운 반응을 얻었지만, 광화문 일대의 전체 소비는 기대만큼 증가하지 않고 외국인과 젊은 층 위주로 재편되는 모습을 보였습니다. 멤버 뷔의 개인적인 이야기와 앨범 수록곡에 대한 관심, 그리고 삼성전자, 스포티파이 등과의 대규모 글로벌 협업 및 캠페인도 활발히 조명되었습니다.", "summary": "방탄소년단(BTS)은 새 앨범 '아리랑'과 광화문 무료 공연으로 화려하게 컴백하며 빌보드 1위 등 기록적인 성공을 거두었습니다. 글로벌 팬덤의 뜨거운 호응 속에서도 국내 광화문 상권 소비는 외국인 위주로 재편되는 등 복합적인 경제적 영향이 관찰되었습니다.", "source_stats": {"naver_news": 3211, "youtube_comment": 956}};
+const SPIKE_DATA      = {"timeseries": [{"date": "2026-01-02", "count": 4}, {"date": "2026-01-03", "count": 6}, {"date": "2026-01-04", "count": 5}, {"date": "2026-01-05", "count": 6}, {"date": "2026-01-06", "count": 3}, {"date": "2026-01-07", "count": 9}, {"date": "2026-01-08", "count": 11}, {"date": "2026-01-09", "count": 1}, {"date": "2026-01-10", "count": 7}, {"date": "2026-01-11", "count": 5}, {"date": "2026-01-12", "count": 8}, {"date": "2026-01-13", "count": 8}, {"date": "2026-01-14", "count": 6}, {"date": "2026-01-15", "count": 13}, {"date": "2026-01-16", "count": 4}, {"date": "2026-01-17", "count": 7}, {"date": "2026-01-18", "count": 21}, {"date": "2026-01-19", "count": 28}, {"date": "2026-01-20", "count": 4}, {"date": "2026-01-21", "count": 9}, {"date": "2026-01-22", "count": 18}, {"date": "2026-01-23", "count": 3}, {"date": "2026-01-24", "count": 6}, {"date": "2026-01-25", "count": 6}, {"date": "2026-01-26", "count": 1}, {"date": "2026-01-27", "count": 1}, {"date": "2026-01-29", "count": 8}, {"date": "2026-01-30", "count": 5}, {"date": "2026-02-01", "count": 2}, {"date": "2026-02-02", "count": 4}, {"date": "2026-02-03", "count": 1}, {"date": "2026-02-04", "count": 1}, {"date": "2026-02-06", "count": 4}, {"date": "2026-02-07", "count": 11}, {"date": "2026-02-08", "count": 31}, {"date": "2026-02-09", "count": 15}, {"date": "2026-02-10", "count": 5}, {"date": "2026-02-11", "count": 4}, {"date": "2026-02-12", "count": 3}, {"date": "2026-02-13", "count": 2}, {"date": "2026-02-14", "count": 5}, {"date": "2026-02-15", "count": 1}, {"date": "2026-02-16", "count": 2}, {"date": "2026-02-17", "count": 1}, {"date": "2026-02-18", "count": 2}, {"date": "2026-02-19", "count": 2}, {"date": "2026-02-20", "count": 3}, {"date": "2026-02-23", "count": 5}, {"date": "2026-02-24", "count": 6}, {"date": "2026-02-25", "count": 1}, {"date": "2026-02-26", "count": 3}, {"date": "2026-02-27", "count": 4}, {"date": "2026-03-01", "count": 1}, {"date": "2026-03-02", "count": 4}, {"date": "2026-03-03", "count": 4}, {"date": "2026-03-04", "count": 1}, {"date": "2026-03-05", "count": 3}, {"date": "2026-03-06", "count": 8}, {"date": "2026-03-07", "count": 2}, {"date": "2026-03-08", "count": 3}, {"date": "2026-03-09", "count": 3}, {"date": "2026-03-10", "count": 7}, {"date": "2026-03-11", "count": 9}, {"date": "2026-03-12", "count": 5}, {"date": "2026-03-13", "count": 5}, {"date": "2026-03-15", "count": 2}, {"date": "2026-03-16", "count": 1}, {"date": "2026-03-17", "count": 8}, {"date": "2026-03-18", "count": 8}, {"date": "2026-03-19", "count": 7}, {"date": "2026-03-20", "count": 54}, {"date": "2026-03-21", "count": 456}, {"date": "2026-03-22", "count": 454}, {"date": "2026-03-23", "count": 385}, {"date": "2026-03-24", "count": 185}, {"date": "2026-03-25", "count": 429}, {"date": "2026-03-26", "count": 474}, {"date": "2026-03-27", "count": 447}, {"date": "2026-03-28", "count": 217}, {"date": "2026-03-29", "count": 289}, {"date": "2026-03-30", "count": 365}], "timeseries_by_source": {"naver_news": [{"date": "2026-01-02", "count": 3}, {"date": "2026-01-04", "count": 1}, {"date": "2026-01-05", "count": 1}, {"date": "2026-01-06", "count": 2}, {"date": "2026-01-07", "count": 2}, {"date": "2026-01-08", "count": 3}, {"date": "2026-01-10", "count": 1}, {"date": "2026-01-12", "count": 3}, {"date": "2026-01-13", "count": 2}, {"date": "2026-01-14", "count": 1}, {"date": "2026-01-15", "count": 9}, {"date": "2026-01-17", "count": 1}, {"date": "2026-01-18", "count": 2}, {"date": "2026-01-19", "count": 12}, {"date": "2026-01-21", "count": 3}, {"date": "2026-01-22", "count": 12}, {"date": "2026-01-23", "count": 2}, {"date": "2026-01-24", "count": 2}, {"date": "2026-01-25", "count": 1}, {"date": "2026-01-26", "count": 1}, {"date": "2026-01-29", "count": 1}, {"date": "2026-01-30", "count": 2}, {"date": "2026-02-01", "count": 2}, {"date": "2026-02-02", "count": 4}, {"date": "2026-02-03", "count": 1}, {"date": "2026-02-04", "count": 1}, {"date": "2026-02-06", "count": 3}, {"date": "2026-02-07", "count": 1}, {"date": "2026-02-08", "count": 19}, {"date": "2026-02-09", "count": 8}, {"date": "2026-02-10", "count": 1}, {"date": "2026-02-11", "count": 1}, {"date": "2026-02-12", "count": 1}, {"date": "2026-02-13", "count": 2}, {"date": "2026-02-14", "count": 1}, {"date": "2026-02-15", "count": 1}, {"date": "2026-02-16", "count": 2}, {"date": "2026-02-17", "count": 1}, {"date": "2026-02-18", "count": 1}, {"date": "2026-02-19", "count": 1}, {"date": "2026-02-20", "count": 2}, {"date": "2026-02-23", "count": 4}, {"date": "2026-02-24", "count": 6}, {"date": "2026-02-25", "count": 1}, {"date": "2026-02-26", "count": 3}, {"date": "2026-02-27", "count": 4}, {"date": "2026-03-01", "count": 1}, {"date": "2026-03-02", "count": 4}, {"date": "2026-03-03", "count": 4}, {"date": "2026-03-04", "count": 1}, {"date": "2026-03-05", "count": 3}, {"date": "2026-03-06", "count": 5}, {"date": "2026-03-09", "count": 2}, {"date": "2026-03-10", "count": 5}, {"date": "2026-03-11", "count": 3}, {"date": "2026-03-12", "count": 5}, {"date": "2026-03-16", "count": 1}, {"date": "2026-03-17", "count": 5}, {"date": "2026-03-18", "count": 3}, {"date": "2026-03-19", "count": 5}, {"date": "2026-03-20", "count": 5}, {"date": "2026-03-21", "count": 419}, {"date": "2026-03-22", "count": 443}, {"date": "2026-03-23", "count": 352}, {"date": "2026-03-24", "count": 161}, {"date": "2026-03-25", "count": 382}, {"date": "2026-03-26", "count": 420}, {"date": "2026-03-27", "count": 372}, {"date": "2026-03-28", "count": 131}, {"date": "2026-03-29", "count": 137}, {"date": "2026-03-30", "count": 204}], "youtube_comment": [{"date": "2026-01-02", "count": 1}, {"date": "2026-01-03", "count": 6}, {"date": "2026-01-04", "count": 4}, {"date": "2026-01-05", "count": 5}, {"date": "2026-01-06", "count": 1}, {"date": "2026-01-07", "count": 7}, {"date": "2026-01-08", "count": 8}, {"date": "2026-01-09", "count": 1}, {"date": "2026-01-10", "count": 6}, {"date": "2026-01-11", "count": 5}, {"date": "2026-01-12", "count": 5}, {"date": "2026-01-13", "count": 6}, {"date": "2026-01-14", "count": 5}, {"date": "2026-01-15", "count": 4}, {"date": "2026-01-16", "count": 4}, {"date": "2026-01-17", "count": 6}, {"date": "2026-01-18", "count": 19}, {"date": "2026-01-19", "count": 16}, {"date": "2026-01-20", "count": 4}, {"date": "2026-01-21", "count": 6}, {"date": "2026-01-22", "count": 6}, {"date": "2026-01-23", "count": 1}, {"date": "2026-01-24", "count": 4}, {"date": "2026-01-25", "count": 5}, {"date": "2026-01-27", "count": 1}, {"date": "2026-01-29", "count": 7}, {"date": "2026-01-30", "count": 3}, {"date": "2026-02-06", "count": 1}, {"date": "2026-02-07", "count": 10}, {"date": "2026-02-08", "count": 12}, {"date": "2026-02-09", "count": 7}, {"date": "2026-02-10", "count": 4}, {"date": "2026-02-11", "count": 3}, {"date": "2026-02-12", "count": 2}, {"date": "2026-02-14", "count": 4}, {"date": "2026-02-18", "count": 1}, {"date": "2026-02-19", "count": 1}, {"date": "2026-02-20", "count": 1}, {"date": "2026-02-23", "count": 1}, {"date": "2026-03-06", "count": 3}, {"date": "2026-03-07", "count": 2}, {"date": "2026-03-08", "count": 3}, {"date": "2026-03-09", "count": 1}, {"date": "2026-03-10", "count": 2}, {"date": "2026-03-11", "count": 6}, {"date": "2026-03-13", "count": 5}, {"date": "2026-03-15", "count": 2}, {"date": "2026-03-17", "count": 3}, {"date": "2026-03-18", "count": 5}, {"date": "2026-03-19", "count": 2}, {"date": "2026-03-20", "count": 49}, {"date": "2026-03-21", "count": 37}, {"date": "2026-03-22", "count": 11}, {"date": "2026-03-23", "count": 33}, {"date": "2026-03-24", "count": 24}, {"date": "2026-03-25", "count": 47}, {"date": "2026-03-26", "count": 54}, {"date": "2026-03-27", "count": 75}, {"date": "2026-03-28", "count": 86}, {"date": "2026-03-29", "count": 152}, {"date": "2026-03-30", "count": 161}]}, "spike_dates": ["2026-01-18", "2026-01-19", "2026-01-29", "2026-02-07", "2026-02-08", "2026-02-23", "2026-03-06", "2026-03-10", "2026-03-11", "2026-03-17", "2026-03-18", "2026-03-20", "2026-03-21", "2026-03-22"], "spike_reports": [{"date": "2026-01-18", "trigger": "방탄소년단 뷔(V)의 복귀 후 첫 공식 솔로 활동 시작", "explanation": "제공된 소셜 미디어 샘플들은 방탄소년단 멤버 뷔(김태형)에 대한 전 세계 팬들의 폭발적인 관심과 찬사를 보여줍니다. 이는 그가 2025년 6월 군 전역 후 처음으로 대중 앞에 나서는 중요한 솔로 활동이나 프로젝트를 시작했음을 시사합니다. 팬들은 그의 복귀와 함께 공개된 모습, 스타일, 존재 자체에 대한 기쁨과 애정을 다양한 언어로 표현하고 있습니다.", "keywords": ["뷔", "방탄소년단", "솔로 활동"]}, {"date": "2026-01-19", "trigger": "서울관광재단 'VITALITY' 트렌드 발표, 고윤정-김선호 인스타그램 게시물, 방탄소년단 뷔(V) 관련 콘텐츠 확산", "explanation": "2026년 1월 19일, 서울관광재단이 새로운 관광 트렌드 'VITALITY'를 발표하며 관련 소식이 대량으로 확산되었습니다. 또한, 배우 고윤정과 김선호의 다정한 '브이(V)' 포즈가 담긴 인스타그램 게시물이 큰 화제를 모았고, 방탄소년단 뷔(V)와 관련된 패션 및 일상 콘텐츠 또한 다국적 팬들 사이에서 활발히 공유되며 데이터 급증에 기여했습니다.", "keywords": ["서울관광재단", "VITALITY", "고윤정 김선호", "방탄소년단 뷔"]}, {"date": "2026-01-29", "trigger": "방탄소년단 뷔와 정국 관련 열애설 확산 또는 중대 암시", "explanation": "샘플 텍스트들은 방탄소년단 멤버 뷔와 정국(Taekook)의 관계에 대한 팬들의 폭발적인 반응을 보여줍니다. '축하합니다', '영원히' 등의 문구와 다양한 이모티콘은 이들의 열애설이 확산되거나, 관계에 대한 강력한 암시가 있었음을 시사하며 전 세계 팬덤의 큰 이목을 집중시켰습니다.", "keywords": ["방탄소년단", "뷔", "정국", "열애설", "팬덤"]}, {"date": "2026-02-07", "trigger": "뷔(방탄소년단)와 박형식의 우정 관련 콘텐츠 확산", "explanation": "샘플 텍스트들은 방탄소년단 뷔(김태형)와 배우 박형식의 돈독한 우정을 언급하며, 이들의 관계를 칭찬하고 애정을 표현하는 내용이 주를 이룹니다. 특히 '우가패밀리'라는 키워드가 직접적으로 언급되어 두 사람을 포함한 친목 모임 관련 콘텐츠가 이날 전 세계적으로 확산되었음을 시사합니다. 이에 팬들이 뜨겁게 반응하며 소셜 미디어 활동이 급증한 것으로 보입니다.", "keywords": ["뷔", "김태형", "박형식", "우가패밀리", "우정"]}, {"date": "2026-02-08", "trigger": "롯데마트 토이저러스 설 명절 완구 할인 행사 홍보", "explanation": "2026년 설 명절을 앞두고 롯데마트 토이저러스가 '해피 토이저러스 데이'라는 대규모 완구 할인 행사를 발표하고 관련 보도 자료 및 프로모션 게시글이 다수 유포되었습니다. 이 행사는 2월 12일부터 시작되지만, 2월 8일에 사전 홍보가 집중적으로 이루어지며 사회적 관심이 폭발적으로 증가했습니다.", "keywords": ["롯데마트", "토이저러스", "설 명절", "완구 할인", "해피 토이저러스 데이", "이벤트"]}, {"date": "2026-02-23", "trigger": "방탄소년단 뷔 관련 중대 소식", "explanation": "2026년 2월 23일, 글로벌 K-POP 그룹 방탄소년단 멤버 뷔와 관련된 소식이 소셜 미디어에서 폭발적인 반응을 얻었습니다. 팬들의 열광적인 반응을 담은 게시물들이 다수 관측되었으며, 이는 뷔의 개인 활동이나 그룹 관련 중대 소식으로 인해 발생한 대규모 소셜 미디어 트래픽 증가로 해석됩니다.", "keywords": ["방탄소년단", "뷔", "K-POP"]}, {"date": "2026-03-06", "trigger": "RM의 그래미 관련 발언", "explanation": "방탄소년단(BTS) 리더 RM이 그래미 수상에 연연하지 않겠다는 취지의 발언을 하여 팬들 사이에서 큰 화제가 되었다. 그의 솔직한 심경 고백은 전 세계 팬들의 뜨거운 반응과 지지를 얻으며 관련 논의가 폭증했다.", "keywords": ["RM", "방탄소년단", "BTS", "그래미", "GRAMMY"]}, {"date": "2026-03-10", "trigger": "WBC 한국 야구 대표팀 8강 진출", "explanation": "2026년 3월 10일, 한국 야구 대표팀이 17년 만에 월드 베이스볼 클래식(WBC) 8강에 진출하여 국민적 축하와 뜨거운 관심이 집중되었다. 특히 호주전 승리가 큰 화제가 되면서 관련 소식이 소셜 미디어 전반에서 폭발적으로 공유되며 데이터 급증을 유발했다.", "keywords": ["WBC", "8강 진출", "한국 야구"]}, {"date": "2026-03-11", "trigger": "BTS 뷔(V)의 '오해된 영상' 관련 논란", "explanation": "2026 F/W 파리 패션위크 등 BTS 뷔의 공개 활동에 대한 높은 관심 속에, 과거 또는 새로운 영상이 잘못 해석되어 그가 여성에게 부적절한 행동을 했다는 논란이 불거졌다. 이에 팬들이 영상의 진실을 규명하고 뷔를 옹호하며 소셜 미디어 트래픽이 폭증했다.", "keywords": ["뷔", "BTS", "논란", "영상", "오해", "파리패션위크", "K팝"]}, {"date": "2026-03-17", "trigger": "강북 모텔 살인녀 김소영 미공개 사진 공개", "explanation": "강북 모텔 살인 사건 피의자 김소영의 미공개 사진과 영상이 언론을 통해 공개되며 큰 사회적 파장을 일으켰습니다. 특히 그녀가 카메라를 향해 브이(V) 포즈를 취하고 있는 사진이 대중의 이목을 집중시키며, 'V' 포즈 자체에 대한 언급이 급증하는 계기가 되었습니다.", "keywords": ["김소영", "강북 모텔 살인녀", "미공개 사진", "브이 포즈", "머그샷"]}, {"date": "2026-03-18", "trigger": "김태형(뷔) 관련 소셜 미디어 활동 또는 콘텐츠 공개", "explanation": "그룹 방탄소년단 멤버 김태형(뷔)의 소셜 미디어 활동이나 새로운 콘텐츠 공개가 전 세계 팬들의 폭발적인 반응을 이끌었습니다. 스페인어, 아랍어 등 다양한 언어로 표현된 팬들의 뜨거운 애정과 감탄이 대규모 소셜 미디어 데이터 수집 증가의 주된 원인이었습니다.", "keywords": ["김태형", "뷔", "방탄소년단", "K-POP", "팬덤"]}, {"date": "2026-03-20", "trigger": "방탄소년단(BTS)의 새 앨범 'ARIRANG' 발매", "explanation": "2026년 3월 20일, 방탄소년단이 'ARIRANG'이라는 이름의 새 앨범을 발표했다. 앨범명과 달리 수록곡들이 대부분 영어로 되어 있고 기존 스타일과 달라 팬들 사이에서 뜨거운 논쟁과 실망감, 스트리밍 독려 등의 반응이 폭발적으로 나타나면서 관련 데이터 수집이 급증했다.", "keywords": ["방탄소년단", "ARIRANG", "새 앨범", "컴백", "영어곡"]}, {"date": "2026-03-21", "trigger": "방탄소년단(BTS) 완전체 컴백 라이브 공연", "explanation": "2026년 3월 21일, 그룹 방탄소년단이 정규 5집 '아리랑' 발매를 기념하여 서울 광화문 광장에서 무료 컴백 라이브 공연을 개최했습니다. 약 3년 5개월 만에 완전체로 무대에 선 이 공연은 전 세계 팬들의 폭발적인 관심 속에 대규모 인파를 모으며 사회관계망서비스(SNS) 데이터 급증의 주요 원인이 되었습니다.", "keywords": ["방탄소년단", "BTS", "컴백", "광화문", "아리랑", "완전체"]}, {"date": "2026-03-22", "trigger": "방탄소년단(BTS) 광화문 컴백 공연", "explanation": "2026년 3월 21일, 방탄소년단이 서울 광화문 광장에서 완전체 컴백 공연을 개최하며 신곡 무대를 최초로 공개했습니다. 이 역사적인 야외 공연은 전 세계적인 주목을 받았으며, 다음 날인 22일에 관련 소식이 폭발적으로 확산되며 데이터 수집량 급증을 유발했습니다.", "keywords": ["방탄소년단", "광화문 공연", "BTS 컴백", "K팝", "아미"]}], "total_collected": 4167};
+const KEYWORD_TEXTS   = {"콘서트": [{"text": "[재계 투데이] 삼성전자, 방탄소년단과 글로벌 파트너십 발표 外 ◆삼성전자, 방탄소년단과 글로벌 파트너십 발표 삼성전자가 27일 하이브(HYBE)와 글로벌 파트너십을 발표하고 전 세계에서 펼쳐지는 방탄소년단의 컴백 콘서트인 BTS WORLD TOUR 아리랑(ARIRANG)에서 협업한다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "삼성전자, 갤럭시 S26 울트라로 BTS 월드투어 '아리랑' 실황 전달 삼성전자는 하이브(HYBE)와 글로벌 파트너십을 맺고 방탄소년단(BTS)의 컴백 공연인 BTS 월드 투어 '아리랑'에서 협업한다고 30일 밝혔다. 관객들이 쉽게 촬영하기 어려운 대규모 콘서트 현장의 다양한 순간과 분위기를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "'갤럭시S26 울트라'로 BTS 월드투어 '아리랑' 중계 삼성전자가 그룹 방탄소년단의 컴백콘서트 BTS 월드투어 '아리랑'을 갤럭시S26 울트라로 촬영해 팬들에게 공유한다. 삼성전자는 지난 27일 하이브와 글로벌 파트너십을 발표하고, 다음달 고양을 시작으로 6월 부산, 7월...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS·지디 굿즈 열풍…신세계免 'K-WAVE존' 3월 매출 120%↑ 이곳 K-WAVE존에서는 방탄소년단(BTS), 블랙핑크, 빅뱅, 지드래곤(G-Dragon), NCT, 에이티즈, 베이비몬스터... 지난 13~19일에는 BTS 콘서트를 앞두고 관련 굿즈 매출이 전주 동기 대비 약 430%(5배) 급증했다. 외국인 구매 고객...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 컴백 공연에 서울시 찾아온 외신, 어떻게 보도했나 지난 21일 방탄소년단 컴백 공연 당시 외국 언론 매체들이 서울 광화문에서 현장을 취재한 가운데 서울시가 외신 보도 경향과 내용을 분석했다. 30일 서울시에 따르면 주요 외신은 이번 공연을 단순한 콘서트가 아닌 글로벌...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "동남아 한류 팬덤 대하는 방식, 이대로는 위험하다 3월21일 광화문 BTS 컴백 콘서트 티케팅에도 성공한 그는 콘서트에 갈 때마다 다양한 국적의 팬들을 본다. 외국인과 한국인 팬덤 사이에서 긴장감을 느낄 때가 있다. “예를 들어 굿즈를 살 때 외국인들이 여러 명을 대신해...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[사설] 유·무형 효과로 돌아온 한국 문화의 힘 광화문에서 열렸던 BTS 컴백 콘서트를 보러 온 외국인들이 여전히 한국에 머물며 곳곳을 여행하고 있다. 먼 길을 날아온 만큼 한국의 전통·현대적인 명소를 관람하고 있으며 심지어 다음 달 초 열리는 BTS 고양 공연을 보기...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "[산업 뉴스브리핑] &quot;집에서 키오스크 주문 연습&quot;… LG전자, 시니어 맞춤... 삼성전자는 하이브(HYBE)와 글로벌 파트너십을 맺고 전 세계에서 펼쳐지는 방탄소년단의 컴백 콘서트 'BTS WORLD TOUR ARIRANG(아리랑)'에서 협업한다. 현대차그룹은 국가적인 에너지 위기 극복을 위해 전 계열사 차원의...", "platform": "네이버 뉴스", "date": "2026-03-29"}], "넷플릭스": [{"text": "BTS 넷플릭스 다큐 엔딩 'SWIM'스튜디오 영상 별도 공개하자 글로벌 팬덤... 넷플릭스가 BTS 다큐멘터리 《BTS: 더 리턴》의 피날레를 장식한 'SWIM' 스튜디오 라이브 영상을 별도... &quot;이런 곡으로 컴백한다고? 멋지지 않겠어?&quot;라며 분위기를 이끌었고, RM도 &quot;이제 우리도 어른스러운 분위기를 낼...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS '아리랑' 빌보드 정상 찍었다…통산 7번째 &quot;저희의 지금 공통점이 저희는 저희를 사랑한다는 것과 한국인이라는 것밖에 없는 것 같아요.&quot; 컴백과... [화면제공 빅히트 뮤직 넷플릭스 위버스] [영상편집 이채린] [그래픽 남진희] #BTS #빌보드 #방탄소년단...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS '아리랑', 英·美 메인 앨범 차트 1위 동시 석권 방탄소년단(BTS)빅히트 뮤직·넷플릭스 제공. 재판매 및 DB 금지) 그룹 방탄소년단(BTS)이 정규 5집... 방탄소년단은 '아리랑' 발표 다음날인 지난 21일 서울 광화문광장에서 컴백 무대를 가진 뒤, 미국으로 향해...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이·넷플, 'K-수혈'로 이용자 수 급증 지난 21일 서울 광화문 일대에서 진행된 'BTS 컴백 라이브: 아리랑(ARIRANG)'이 넷플릭스 단독으로 생중계된 영향이다. 공연이 열린 지난 21일 넷플릭스의 국내 일간활성이용자수(DAU)는 약 578만명으로 전날(약 369만명)...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 다큐 공개→방시혁 의장 디렉팅 논란 속 '아리랑' 빌보드 200 1위…&quot;... 이달 27일에는 넷플릭스를 통해 BTS 완전체 컴백 비하인드를 담은 약 90분 분량의 다큐멘터리 'BTS: 더 리턴'이 공개됐다. 해당 다큐멘터리에는 앨범 작업 과정에서 멤버들이 'BTS 2.0'이라는 새로운 방향성을 두고...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘아틀라스와 공존, BTS의 복귀’ 매거진으로 본다 ‘컴백, BTS’ 섹션에서는 약 3년 9개월 만에 완전체로 복귀해 광화문 공연을 성공적으로 마친 BTS에 대해 다뤘다. 하이브는 한경협 회원사이기도 하다. 넷플릭스 프로그램 ‘흑백요리사2’에 출연한 박효남 셰프의...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[이용웅 칼럼]비틀즈와 스위프트노믹스를 넘어 100조원의 엔진이 된 'BT... 그룹 BTS(방탄소년단)가 지난 21일 서울 광화문 광장에서 정규 5집 '아리랑'(ARIRANG) 발매를 기념해 무료 공연 'BTS 컴백 라이브: 아리랑'(BTS THE COMEBACK LIVE｜ARIRANG)을 열고 있다. / 사진=연합뉴스(빅히트뮤직·넷플릭스 제공)...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단 뷔, 세계 미남 1위 데뷔 못할 뻔…“강동원 형님 외모에 납... 앞서 뷔가 속한 방탄소년단은 3월 21일 서울 종로구 광화문 광장에서 컴백 기념 'BTS 컴백 라이브: ARIRANG'(BTS THE COMEBACK LIVE｜ARIRANG)를 진행했다. 컴백 라이브는 넷플릭스를 통해 전 세계에 단독 생중계됐다. 정재형은...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "아리랑": [{"text": "“영어 하는 목소리도 잘생겼다” BTS 뷔, 영어 공부 삼매경 한편 뷔는 최근 방탄소년단 완전체로 컴백해 글로벌한 관심을 얻고 있다. 미국 음악 전문 매체 빌보드에 따르면 방탄소년단의 정규 5집 ‘아리랑’(ARIRANG)은 메인 앨범차트 ‘빌보드 200’(4월 4일 자) 1위를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단(BTS), 3월 4주차 한터 주간차트 2관왕..독보적 인기 입증 한편, 방탄소년단(BTS / RM, 진, 슈가, 제이홉, 지민, 뷔, 정국)은 지난 20일 정규 5집 ‘ARIRANG(아리랑)’을 발매하며 3년 9개월 만에 완전체로 컴백했다. 소속사...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[재계 투데이] 삼성전자, 방탄소년단과 글로벌 파트너십 발표 外 ◆삼성전자, 방탄소년단과 글로벌 파트너십 발표 삼성전자가 27일 하이브(HYBE)와 글로벌 파트너십을 발표하고 전 세계에서 펼쳐지는 방탄소년단의 컴백 콘서트인 BTS WORLD TOUR 아리랑(ARIRANG)에서 협업한다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "삼성전자, 갤럭시 S26 울트라로 BTS 월드투어 '아리랑' 실황 전달 삼성전자는 하이브(HYBE)와 글로벌 파트너십을 맺고 방탄소년단(BTS)의 컴백 공연인 BTS 월드 투어 '아리랑'에서 협업한다고 30일 밝혔다. 관객들이 쉽게 촬영하기 어려운 대규모 콘서트 현장의 다양한 순간과 분위기를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS, 신보 '아리랑'으로 애플 뮤직(Apple Music)서 역대 최고 기록 세웠다 방탄소년단(BTS). 애플 뮤직(Apple Music) 그룹 방탄소년단(BTS)의 신보 '아리랑'(ARIRANG)이 발매와 동시에... 또 컴백 당일 7시간 동안 진행된 'ARMY Radio' 특별 방송을 통해 데뷔 초창기부터 현재까지 그룹의 여정을...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS '아리랑' 빌보드 정상 찍었다…통산 7번째 &quot;저희의 지금 공통점이 저희는 저희를 사랑한다는 것과 한국인이라는 것밖에 없는 것 같아요.&quot; 컴백과... [화면제공 빅히트 뮤직 넷플릭스 위버스] [영상편집 이채린] [그래픽 남진희] #BTS #빌보드 #방탄소년단...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS '아리랑', 英·美 메인 앨범 차트 1위 동시 석권 방탄소년단(BTS)빅히트 뮤직·넷플릭스 제공. 재판매 및 DB 금지) 그룹 방탄소년단(BTS)이 정규 5집... 방탄소년단은 '아리랑' 발표 다음날인 지난 21일 서울 광화문광장에서 컴백 무대를 가진 뒤, 미국으로 향해...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "한류, 음식·뷰티부터 캐릭터·공연까지 세계를 뒤흔든 방탄소년단(BTS) 광화문광장 공연 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 정규 5집 ‘아리랑’(ARIRANG) 발매를 기념해 무료 공연 ‘BTS 컴백 라이브: 아리랑’(BTS THE COMEBACK LIVE｜ARIRANG)을...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "BTS 2.0": [{"text": "BTS 다큐 공개→방시혁 의장 디렉팅 논란 속 '아리랑' 빌보드 200 1위…&quot;... 이달 27일에는 넷플릭스를 통해 BTS 완전체 컴백 비하인드를 담은 약 90분 분량의 다큐멘터리 'BTS: 더 리턴'이 공개됐다. 해당 다큐멘터리에는 앨범 작업 과정에서 멤버들이 'BTS 2.0'이라는 새로운 방향성을 두고...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "아이돌서 아티스트로…'아리랑'에 스민 BTS 7人의 치열한 성장통 고난의 고개 넘는 '아리랑'…'BTS 2.0'서 K팝 고정관념 탈피 방탄소년단의 5집은 발매 직후에는 '아리랑'이란 앨범명이나 컴백쇼 무대였던 광화문 광장 등에서 드러난 한국적 요소가 스포트라이트를 받았다. 하지만...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "공백 지운 ‘아리랑’, ‘BTS 2.0’ 웅장한 첫 걸음이었다 [줌인] 3년 9개월 만에 완전체 컴백한 그룹 방탄소년단(BTS)의 정규 5집 ‘아리랑’을 향한 반응이 뜨겁다. 지난 21일 광화문 광장에서 치러진 컴백 라이브를 둘러싼 갑론을박과 후폭풍이 지나가는 가운데, ‘BTS 2.0’ 첫 걸음인...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘국뽕 우려’ BTS 반대에도…방시혁 민요 ‘아리랑’ 고집에 아미들 뿔... 27일 넷플릭스에서 방탄소년단의 컴백 비하인드를 담은 약 90분 분량의 다큐멘터리 ‘BTS: 더 리턴’을 공개했다. 다큐에서는 앨범 작업 과정에서 멤버들이 ‘BTS 2.0’이라는 새로운 방향성을 두고 고민하는 모습이...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "BTS 2.0 벌써 삐걱? 호불호 터진 이유는... [엔터그알] 뿐만 아니라 행사 종료 후 'BTS 컴백 라이브: ARIRANG' 영상은 24개 국가/지역에서 주간 순위 1위로 진입했다.방탄소년단이라고 두렵지 않았을까. 성공 방정식을 그대로 따라가는 선택을 했다면 보다 안정적으로 컴백...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "‘BTS 2.0’ 출범 알린 광화문 공연…완전체 귀환의 화려한 시작 21일 그룹 방탄소년단(BTS)의 ‘BTS 컴백 라이브: 아리랑’이 서울 광화문광장에서 펼쳐지고 있다. [사진공동취재단] ‘BTS 2.0’ kicks off in Gwanghwamun as septet returns in triumphant...", "platform": "네이버 뉴스", "date": "2026-03-27"}, {"text": "방탄소년단, 'SWIM' 7색 리믹스 발표…'BTS 2.0' 정체성 공고화 3관왕 석권 등 막강한 신보 성과로 입증된 방탄소년단의 글로벌 저력이 새롭게 확장될 것을 기대케 한다. 한편 방탄소년단은 이날 오후 넷플릭스 다큐멘터리 'BTS: 더 리턴'을 전 세계에 공개한다. 뉴스컬처 박동선", "platform": "네이버 뉴스", "date": "2026-03-27"}, {"text": "[HD포토] BTS 슈가, '아미에 둘러싸여' (방탄소년단 광화문 공연) 방시혁 의장이 총괄 프로듀싱을 맡은 이번 앨범은 팀의 새로운 챕터 'BTS 2.0'의 서막을 연다. 방탄소년단은 오는 3월 21일 오후 8시 서울 종로구 광화문 광장에서 신곡 무대를 최초로 선보였다. [톱스타뉴스=]", "platform": "네이버 뉴스", "date": "2026-03-23"}], "삼성전자 파트너십": [], "영국 차트 1위": [], "신기록": [{"text": "컴백과 동시에 정상…방탄소년단 '아리랑', 美 '빌보드 200' 1위 그룹 방탄소년단(BTS)이 '아리랑'으로 또 한 번 미국 '빌보드 200' 정상에 오른 가운데, 빌보드에서 각종 신기록을 세우며 대중적인 인기를 과시했다. 미국 음악 전문 매체 빌보드가 30일 공식 홈페이지에...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "음반·음원·OTT까지…BTS ‘아리랑’이 쓴 글로벌 신기록 지난 21일 서울 광화문 광장에서 생중계된 ‘BTS 컴백 라이브 : 아리랑’(BTS THE COMEBACK LIVE : ARIRANG)은 전 세계 1840만명이 시청했다. 전 세계 190여 개국에 송출된 이 공연은 80개국에서 톱10에 진입하고, 24개국에서...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘컴백’ 동시에 신기록 제조 나선 BTS… ‘아리랑’ ‘빌보드 200’ 7번... 3년 9개월 만에 완전체 컴백을 한 그룹 방탄소년단(BTS)이 정규 5집 ‘아리랑’(ARIRANG)으로 영국에 이어 미국 앨범 차트 정상을 차지했다. 방탄소년단이 ‘빌보드 200’에서 1위를 기록한 것은 ‘아리랑’이...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS, '아리랑'으로 빌보드200 1위…그룹 역대급 판매 신기록 방탄소년단(BTS)이 21일 서울 종로구 광화문광장에서 컴백을 기념해 'BTS 컴백 라이브 : 아리랑' 공연을 선보이고 있다. [사진=빅히트 뮤직/넷플릭스/뉴시스] 특히 17종의 바이닐과 9종의 CD 등 다양한 피지컬...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS, 스포티파이 주간 차트 퍼펙트 올킬…英 오피셜 차트서 팀 신기록 한편 방탄소년단은 지난 27일 리믹스 앨범 ‘KEEP SWIMMING’을 발매하고 컴백 열기를 이어가고 있다. 음반에는 일곱 멤버 각자의 음악적 지향점을 바탕으로 편곡한 리믹스 7곡을 포함해 총 9곡이...", "platform": "네이버 뉴스", "date": "2026-03-28"}, {"text": "방탄소년단, 3년 9개월 만 컴백에도 압도적…초동 417만장 신기록 사진 | 빅히트 뮤직 방탄소년단이 약 3년 9개월 만에 컴백하며 자체 초동 판매량 신기록을 세웠다. 정규... 한편 방탄소년단은 뉴욕 이벤트와 서울 ‘BTS 더 시티 아리랑’ 프로젝트 등으로 전 세계 팬들과 활발히...", "platform": "네이버 뉴스", "date": "2026-03-27"}, {"text": "방탄소년단 '아리랑' 첫 주에만 416만 장 판매…자체 신기록 달성 한편, 방탄소년단은 컴백 이후 왕성한 활동을 이어나가고 있다. 방탄소년단은 최근 미국 뉴욕 피어 17 루프탑에서 스포티파이 X 방탄소년단: 스윔사이드(Spotify X BTS: SWIMSIDE)를 열고 현지 팬들과 만났으며...", "platform": "네이버 뉴스", "date": "2026-03-27"}, {"text": "방탄소년단 초동 417만 장, 3년 9개월 만에 신기록 그룹 방탄소년단(BTS)이 3년 9개월 만의 컴백으로 자체 초동 기록을 경신했다. 소속사 빅히트 뮤직은 20일 발매된 정규 5집 ‘아리랑’(ARIRANG)이 초동 416만 9464장을 기록하며 팀 자체 신기록을 달성했다고 27일...", "platform": "네이버 뉴스", "date": "2026-03-27"}], "글로벌": [{"text": "한류, 이젠 ‘글로벌 라이프스타일’ 중심으로 우뚝!…부정적 시각도 여... 한류 핵심 3대장 ‘음식·드라마·음악’ 1인당 월평균 소비 14.7시간·지출 16.6달러 부정적 영향으로 상업성·외부 요인 꼽혀 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 무료 복귀 공연 ‘BTS 컴백 라이브...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“영어 하는 목소리도 잘생겼다” BTS 뷔, 영어 공부 삼매경 한편 뷔는 최근 방탄소년단 완전체로 컴백해 글로벌한 관심을 얻고 있다. 미국 음악 전문 매체 빌보드에 따르면 방탄소년단의 정규 5집 ‘아리랑’(ARIRANG)은 메인 앨범차트 ‘빌보드 200’(4월 4일 자) 1위를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 넷플릭스 다큐 엔딩 'SWIM'스튜디오 영상 별도 공개하자 글로벌 팬덤... 넷플릭스가 BTS 다큐멘터리 《BTS: 더 리턴》의 피날레를 장식한 'SWIM' 스튜디오 라이브 영상을 별도... &quot;이런 곡으로 컴백한다고? 멋지지 않겠어?&quot;라며 분위기를 이끌었고, RM도 &quot;이제 우리도 어른스러운 분위기를 낼...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[재계 투데이] 삼성전자, 방탄소년단과 글로벌 파트너십 발표 外 ◆삼성전자, 방탄소년단과 글로벌 파트너십 발표 삼성전자가 27일 하이브(HYBE)와 글로벌 파트너십을 발표하고 전 세계에서 펼쳐지는 방탄소년단의 컴백 콘서트인 BTS WORLD TOUR 아리랑(ARIRANG)에서 협업한다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "삼성전자, 갤럭시 S26 울트라로 BTS 월드투어 '아리랑' 실황 전달 삼성전자는 하이브(HYBE)와 글로벌 파트너십을 맺고 방탄소년단(BTS)의 컴백 공연인 BTS 월드 투어 '아리랑'에서 협업한다고 30일 밝혔다. 관객들이 쉽게 촬영하기 어려운 대규모 콘서트 현장의 다양한 순간과 분위기를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이, 방탄소년단 컴백 기념 캠페인 'SWIMSIDE' 뉴욕 이어 한국에... 스포티파이(Spotify)가 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인 ‘SWIMSIDE’의 대장정을 공개했다.... 이번 캠페인은 지난 23일 미국 뉴욕 피어 17 (Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“탤런트 준비하다 실패”…BTS 뷔, 아버지 꿈 대신 이뤘다 이튿날 서울 광화문 일대에서 ‘BTS 컴백 라이브: ARIRANG’을 개최하며 활동 신호탄을 쏘아올린 이들은 NBC 인기 프로그램 ‘더 투나잇 쇼 스타링 지미 팰런’에 출연하는 등 글로벌 행보를 이어가고 있다.", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 컴백 기념 글로벌 이벤트 ‘SWIMSIDE’ 뉴욕 이어 한국서도 ‘성황’ 방탄소년단 컴백을 기념해 국내에서 3일 동안 진행한 글로벌 캠페인 ‘SWIMSIDE’를 30일 공개했다. 이번 캠페인은 지난 23일 미국 뉴욕 피어 17(Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한 막을 올렸다....", "platform": "네이버 뉴스", "date": "2026-03-30"}], "1위": [{"text": "“영어 하는 목소리도 잘생겼다” BTS 뷔, 영어 공부 삼매경 한편 뷔는 최근 방탄소년단 완전체로 컴백해 글로벌한 관심을 얻고 있다. 미국 음악 전문 매체 빌보드에 따르면 방탄소년단의 정규 5집 ‘아리랑’(ARIRANG)은 메인 앨범차트 ‘빌보드 200’(4월 4일 자) 1위를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘세계 1위 미남’ 뷔, 잘생긴 이 배우 때문에 데뷔 못할 뻔? “할머니가... 알고 보니 뷔의 아버지 또한 과거 연예인이 꿈이었다고. 아버지의 꿈을 이루게 된 것에 대해서도 기뻐한 뷔는 최근 3년 9개월 만에 BTS 완전체로 컴백해 국내외를 오가며 활발히 활동 중이다.", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS '아리랑', 英·美 메인 앨범 차트 1위 동시 석권 방탄소년단(BTS)빅히트 뮤직·넷플릭스 제공. 재판매 및 DB 금지) 그룹 방탄소년단(BTS)이 정규 5집... 방탄소년단은 '아리랑' 발표 다음날인 지난 21일 서울 광화문광장에서 컴백 무대를 가진 뒤, 미국으로 향해...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 다큐 공개→방시혁 의장 디렉팅 논란 속 '아리랑' 빌보드 200 1위…&quot;... 이달 27일에는 넷플릭스를 통해 BTS 완전체 컴백 비하인드를 담은 약 90분 분량의 다큐멘터리 'BTS: 더 리턴'이 공개됐다. 해당 다큐멘터리에는 앨범 작업 과정에서 멤버들이 'BTS 2.0'이라는 새로운 방향성을 두고...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단, ‘아리랑’ 빌보드 1위로 우려 지웠다 지난 21일 광화문 광장에서 진행된 ‘BTS 컴백 라이브: ARIRANG’에 경찰 추산 23만~26만명이 모일 거로 예측했으나, 실상 공연이 진행되자 실제 인파는 절반도 못 미치게 집계됐다. 서울시 실시간 인파 데이터에...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "컴백과 동시에 정상…방탄소년단 '아리랑', 美 '빌보드 200' 1위 그룹 방탄소년단(BTS)이 '아리랑'으로 또 한 번 미국 '빌보드 200' 정상에 오른 가운데, 빌보드에서 각종 신기록을 세우며 대중적인 인기를 과시했다. 미국 음악 전문 매체 빌보드가 30일 공식 홈페이지에...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "'컴백' BTS, 美빌보드 메인앨범 차트 이어 싱글 '핫100'도 1위 가능성 ↑... 그룹 방탄소년단(BTS)이 정규 5집 '아리랑'(ARIRANG)으로 미국 빌보드 메인 앨범 차트인 '빌보드 200' 정상에 오르면서, 타이틀곡 '스윔'(SWIM)으로 메인 싱글 차트인 '핫 100'까지 석권할 가능성도 높아지고 있다. 미국...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘컴백’ 동시에 신기록 제조 나선 BTS… ‘아리랑’ ‘빌보드 200’ 7번... 3년 9개월 만에 완전체 컴백을 한 그룹 방탄소년단(BTS)이 정규 5집 ‘아리랑’(ARIRANG)으로 영국에 이어 미국 앨범 차트 정상을 차지했다. 방탄소년단이 ‘빌보드 200’에서 1위를 기록한 것은 ‘아리랑’이...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "다큐멘터리": [{"text": "BTS 넷플릭스 다큐 엔딩 'SWIM'스튜디오 영상 별도 공개하자 글로벌 팬덤... 넷플릭스가 BTS 다큐멘터리 《BTS: 더 리턴》의 피날레를 장식한 'SWIM' 스튜디오 라이브 영상을 별도... &quot;이런 곡으로 컴백한다고? 멋지지 않겠어?&quot;라며 분위기를 이끌었고, RM도 &quot;이제 우리도 어른스러운 분위기를 낼...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 다큐 공개→방시혁 의장 디렉팅 논란 속 '아리랑' 빌보드 200 1위…&quot;... 이달 27일에는 넷플릭스를 통해 BTS 완전체 컴백 비하인드를 담은 약 90분 분량의 다큐멘터리 'BTS: 더 리턴'이 공개됐다. 해당 다큐멘터리에는 앨범 작업 과정에서 멤버들이 'BTS 2.0'이라는 새로운 방향성을 두고...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "넷플릭스의 BTS 활용법 특히 이달 21일 넷플릭스를 통해 전 세계 단독 생중계된 'BTS 컴백 라이브: 아리랑'의 열기와 감동을 잇는 장편 다큐멘터리라는 점에서 더욱 이목이 집중되고 있다. 이는 넷플릭스가 방탄소년단이라는 거대한 글로벌 IP를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단, '아리랑' 영어 가사 고충 있었다..&quot;최선 다해도 발음 구려... 지난 27일 넷플릭스를 통해 공개된 방탄소년단의 다큐멘터리 ‘BTS: 더 리턴’에는 컴백을 준비하는 멤버들의 모습이 그려졌다. 미국 캘리포니아에서 정규 5집 ‘아리랑(ARIRANG)’을 작업 중인 멤버들의 모습과 작업...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "‘국뽕 우려’ BTS 반대에도…방시혁 민요 ‘아리랑’ 고집에 아미들 뿔... 27일 넷플릭스에서 방탄소년단의 컴백 비하인드를 담은 약 90분 분량의 다큐멘터리 ‘BTS: 더 리턴’을 공개했다. 다큐에서는 앨범 작업 과정에서 멤버들이 ‘BTS 2.0’이라는 새로운 방향성을 두고 고민하는 모습이...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "[OTT레이더] 시즌2로 돌라온 서프라이즈, 티빙·웨이브 ‘미스터리 살롱... ◆ 넷플릭스 : 전 세계가 기다린 귀환 'BTS: 더 리턴' 'BTS: 더 리턴'은 병역 의무를 마친 방탄소년단이 다시 하나로 모여 컴백을 준비하는 과정을 담은 다큐멘터리입니다. 약 3년9개월의 공백기를 지나 재결합한 일곱 멤버는...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "방탄소년단 다큐 'BTS: 더 리턴', 넷플릭스 글로벌 3위...15개국 1위 과테말라, 에콰도르, 코스타리카, 볼리비아 15개국에서 영화 부문 1위를 차지했다. ​BTS: 더 리턴​'​은 오랜 기다림 끝에 다시 하나로 뭉친 방탄소년단이 그들만의 음악을 완성해가는 컴백 여정을 담은 다큐멘터리다.", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "광화문, 그리고 세계로…BTS 글로벌 활동 시작 광화문에서 컴백 공연을 마친 방탄소년단이 본격적인 글로벌 활동에 돌입했습니다. 다큐멘터리 공개부터... [기자] &lt;넷플릭스 'BTS: 더 리턴&gt; &quot;꿈처럼 느껴져요. 뭐 고통도 있을 거고. 결국 그 끝은 웃으면서 펼쳐지지...", "platform": "네이버 뉴스", "date": "2026-03-28"}], "외국인 소비 증가": [], "아버지 꿈": [{"text": "“탤런트 준비하다 실패”…BTS 뷔, 아버지 꿈 대신 이뤘다 이튿날 서울 광화문 일대에서 ‘BTS 컴백 라이브: ARIRANG’을 개최하며 활동 신호탄을 쏘아올린 이들은 NBC 인기 프로그램 ‘더 투나잇 쇼 스타링 지미 팰런’에 출연하는 등 글로벌 행보를 이어가고 있다.", "platform": "네이버 뉴스", "date": "2026-03-30"}], "한류": [{"text": "한류, 이젠 ‘글로벌 라이프스타일’ 중심으로 우뚝!…부정적 시각도 여... 한류 핵심 3대장 ‘음식·드라마·음악’ 1인당 월평균 소비 14.7시간·지출 16.6달러 부정적 영향으로 상업성·외부 요인 꼽혀 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 무료 복귀 공연 ‘BTS 컴백 라이브...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "한류, 음식·뷰티부터 캐릭터·공연까지 세계를 뒤흔든 방탄소년단(BTS) 광화문광장 공연 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 정규 5집 ‘아리랑’(ARIRANG) 발매를 기념해 무료 공연 ‘BTS 컴백 라이브: 아리랑’(BTS THE COMEBACK LIVE｜ARIRANG)을...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "동남아 한류 팬덤 대하는 방식, 이대로는 위험하다 3월21일 광화문 BTS 컴백 콘서트 티케팅에도 성공한 그는 콘서트에 갈 때마다 다양한 국적의 팬들을 본다. 외국인과 한국인 팬덤 사이에서 긴장감을 느낄 때가 있다. “예를 들어 굿즈를 살 때 외국인들이 여러 명을 대신해...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 언급한 국회 &quot;K팝 전용 공연장·한류 지방확산 시급&quot; &lt;이기헌 더불어민주당 의원&gt; &quot;K컨텐츠의 핵심인 K팝 전용 공연장이 부재하다는 사실입니다./왜 BTS가 컴백공연을 길에서 해야할 수밖에 없나…&quot; 대형 공연장은 물론 소규모 전문 공연장도 필요한 만큼 문체부가 관련 사안을...", "platform": "네이버 뉴스", "date": "2026-03-27"}, {"text": "글로벌사이버대, 대학 경쟁력 강화 위한 '2026학년도 교수 워크숍' 개최 최근 컴백한 케이팝(K-POP)을 세계에 널리 알린 방탄소년단(BTS)의 모교이자 가장 많은 K-팝 아티스트가 다니는 한류 선도대학이며, 뇌 교육 특성화 대학으로 자리매김하고 있다.", "platform": "네이버 뉴스", "date": "2026-03-26"}, {"text": "글로벌사이버대 대학 경쟁력 강화 위한 '2026 교수 워크숍' 개최 최근 컴백한 케이팝(K-POP)을 세계에 널리 알린 방탄소년단(BTS)의 모교이자 가장 많은 K-팝 아티스트가 다니는 한류 선도대학이며 뇌 교육 특성화 대학으로 자리매김하고 있다. 글로벌사이버대는 24일 대학 발전과 교육...", "platform": "네이버 뉴스", "date": "2026-03-26"}, {"text": "[인천 대전환, 미래 지도를 그린다] 5. 한류의 기착지 인천, K-컬처 중심... ▲ 그룹 방탄소년단(BTS)이 지난 21일 서울 광화문 광장에서 정규 5집 '아리랑'(ARIRANG) 발매를 기념해 무료 공연 'BTS 컴백 라이브: 아리랑'(BTS THE COMEBACK LIVE｜ARIRANG)을 열었다./연합뉴스 3월 21일 광화문 공연을 시작으로 BT", "platform": "네이버 뉴스", "date": "2026-03-25"}, {"text": "[하지수 한류이야기] 완전체 BTS, 세계를 움직인 순간 광화문과 인근 상권은 보라색 배너와 BTS 콘텐츠로 채워지며 하나의 ‘팬 경험 공간’으로 확장되고 있습니다. 일부 매장은 ‘컴백을 축하합니다’라는 문구를 내걸고, 방문객들이 메시지를 남기는 공간을 마련하고...", "platform": "네이버 뉴스", "date": "2026-03-25"}], "완전체": [{"text": "“영어 하는 목소리도 잘생겼다” BTS 뷔, 영어 공부 삼매경 한편 뷔는 최근 방탄소년단 완전체로 컴백해 글로벌한 관심을 얻고 있다. 미국 음악 전문 매체 빌보드에 따르면 방탄소년단의 정규 5집 ‘아리랑’(ARIRANG)은 메인 앨범차트 ‘빌보드 200’(4월 4일 자) 1위를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단(BTS), 3월 4주차 한터 주간차트 2관왕..독보적 인기 입증 한편, 방탄소년단(BTS / RM, 진, 슈가, 제이홉, 지민, 뷔, 정국)은 지난 20일 정규 5집 ‘ARIRANG(아리랑)’을 발매하며 3년 9개월 만에 완전체로 컴백했다. 소속사...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘세계 1위 미남’ 뷔, 잘생긴 이 배우 때문에 데뷔 못할 뻔? “할머니가... 알고 보니 뷔의 아버지 또한 과거 연예인이 꿈이었다고. 아버지의 꿈을 이루게 된 것에 대해서도 기뻐한 뷔는 최근 3년 9개월 만에 BTS 완전체로 컴백해 국내외를 오가며 활발히 활동 중이다.", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 뷔 “아버지는 안되고 나는 됐다…연예인 꿈 대신 이뤄” 지난 20일 정규 5집 ‘아리랑’을 발표하며 약 3년 9개월 만에 완전체로 컴백했다. 이튿날 서울 광화문 광장에서 열린 컴백 공연 ‘BTS 컴백 라이브: 아리랑’은 하루 동안 전 세계 약 1840만 명이 시청한 것으로 알려졌다.", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 다큐 공개→방시혁 의장 디렉팅 논란 속 '아리랑' 빌보드 200 1위…&quot;... 이달 27일에는 넷플릭스를 통해 BTS 완전체 컴백 비하인드를 담은 약 90분 분량의 다큐멘터리 'BTS: 더 리턴'이 공개됐다. 해당 다큐멘터리에는 앨범 작업 과정에서 멤버들이 'BTS 2.0'이라는 새로운 방향성을 두고...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 뷔 &quot;아버지는 실패, 나는 성공&quot;…아버지 대신 꿈 이뤘다 방탄소년단은 지난 20일 3년 9개월 만에 5집 ‘아리랑’을 발표하며 완전체 컴백했다. 서울 광화문 광장에서 컴백 기념 공연 ‘BTS 컴백 라이브: 아리랑’은 당일 하루 동안 전 세계 1840만명이 시청한 것으로 알려졌다.", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘아틀라스와 공존, BTS의 복귀’ 매거진으로 본다 ‘컴백, BTS’ 섹션에서는 약 3년 9개월 만에 완전체로 복귀해 광화문 공연을 성공적으로 마친 BTS에 대해 다뤘다. 하이브는 한경협 회원사이기도 하다. 넷플릭스 프로그램 ‘흑백요리사2’에 출연한 박효남 셰프의...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘컴백’ 동시에 신기록 제조 나선 BTS… ‘아리랑’ ‘빌보드 200’ 7번... 3년 9개월 만에 완전체 컴백을 한 그룹 방탄소년단(BTS)이 정규 5집 ‘아리랑’(ARIRANG)으로 영국에 이어 미국 앨범 차트 정상을 차지했다. 방탄소년단이 ‘빌보드 200’에서 1위를 기록한 것은 ‘아리랑’이...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "빌보드 1위": [{"text": "방탄소년단, ‘아리랑’ 빌보드 1위로 우려 지웠다 지난 21일 광화문 광장에서 진행된 ‘BTS 컴백 라이브: ARIRANG’에 경찰 추산 23만~26만명이 모일 거로 예측했으나, 실상 공연이 진행되자 실제 인파는 절반도 못 미치게 집계됐다. 서울시 실시간 인파 데이터에...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS ‘아리랑’ 빌보드 1위…영국 이어 미국 앨범 차트도 정상 그룹 방탄소년단(BTS)이 정규 5집 ‘아리랑‘(ARIRANG)으로 영국에 이어 미국 앨범 차트 1위도 석권했다. 연합뉴스는 30일 미국 음악매체 빌보드의 차트 예고 기사를 통해 ‘아리랑‘이 루크 콤즈의 ‘더 웨이...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS, 정규 5집 '아리랑'으로 빌보드 1위…통산 7번째 정상 ▲그룹 방탄소년단.(BTS)(Todd Owyoung/NBC , 사진출처=연합뉴스) 그룹 방탄소년단(BTS)이 정규 5집 '아리랑'(ARIRANG)으로 영국에 이어 미국 앨범 차트 정상까지 휩쓸며 세계 음악 시장의 정점에 섰다. 미국 빌보드는...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "아리랑... 한 많은 우리의 노래가 빌보드 1위라니... BTS 자랑스럽다.🎉🎉🎉🎉🎉🎉🎉🎉", "platform": "YouTube 댓글", "date": "2026-03-29"}, {"text": "빌보드 1위 ‘스트레이키즈’, 버추얼 아이돌 ‘플레이브’… 포스트 B... 플레이브는 내달 새 앨범으로 컴백한다. 한편 광화문 공연을 성황리에 끝낸 BTS는 34개국 월드투어에 돌입한다. 외신들은 BTS의 이번 투어를 두고 테일러 스위프트의 에라스 투어 티켓 수익인 20억 달러에 맞먹거나 넘어설...", "platform": "네이버 뉴스", "date": "2026-03-23"}], "글로벌 라이프스타일": [{"text": "한류, 이젠 ‘글로벌 라이프스타일’ 중심으로 우뚝!…부정적 시각도 여... 한류 핵심 3대장 ‘음식·드라마·음악’ 1인당 월평균 소비 14.7시간·지출 16.6달러 부정적 영향으로 상업성·외부 요인 꼽혀 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 무료 복귀 공연 ‘BTS 컴백 라이브...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "글로벌 팬덤": [{"text": "BTS 넷플릭스 다큐 엔딩 'SWIM'스튜디오 영상 별도 공개하자 글로벌 팬덤... 넷플릭스가 BTS 다큐멘터리 《BTS: 더 리턴》의 피날레를 장식한 'SWIM' 스튜디오 라이브 영상을 별도... &quot;이런 곡으로 컴백한다고? 멋지지 않겠어?&quot;라며 분위기를 이끌었고, RM도 &quot;이제 우리도 어른스러운 분위기를 낼...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "〈인더섬 with BTS〉 컴백에 바쁜 아미 대상 서촌 한옥 '쉼' 제공 모바일 매치3퍼즐게임 &lt;인더섬 with BTS&gt;가 방탄소년단(BTS)의 컴백을 기념해 글로벌 팬덤 아미에게 힐링을 제공한다. 온라인상의 퍼즐 재미를 오프라인의 실체 있는 휴식으로 연결해, 팬덤과 이용자의 충성도를 동시에...", "platform": "네이버 뉴스", "date": "2026-03-26"}, {"text": "[영웅신문] 임영웅, BTS 넘고 멜론 역대 스트리밍 1위…136억 회 '콘크리... 10년 넘게 굳건히 자리를 지켜온 방탄소년단(BTS)의 기록이 무너졌다. 글로벌 팬덤을 등에 업은 거대 그룹을... 같은 공간에서 마주하는 그 날, 136억이라는 숫자는 비로소 완전한 의미를 갖게 될 것이다. [톱스타뉴스=]", "platform": "네이버 뉴스", "date": "2026-03-27"}, {"text": "위버스, 美 패스트 컴퍼니 혁신기업 선정…글로벌 팬덤 원스톱 솔루션 ... 방탄소년단 커뮤니티 내 자발적 리스닝 파티에서 150만 회의 스트리밍이 발생한 사례처럼, 기본적인 플랫폼... 향후 글로벌 비즈니스 시장에서 어떠한 실질적인 시너지를 창출할지 귀추가 주목된다. 뉴스컬처 박동선", "platform": "네이버 뉴스", "date": "2026-03-25"}, {"text": "BTS 공연에 유통가 매출 급증…'아미노믹스' 부상 사진/연합뉴스 지난 주말 방탄소년단(BTS) 광화문 공연 여파로 편의점과 백화점 등 유통업계 매출이 일제히 증가했다. BTS 글로벌 팬덤 '아미'가 굿즈와 식·음료를 넘어 관광 소비까지 영역을 확장하면서 팬덤...", "platform": "네이버 뉴스", "date": "2026-03-23"}, {"text": "신세계면세점, ‘빅뱅·지드래곤’ K-POP 굿즈 확대 방탄소년단(BTS) 등 공연 수요와 맞물리며 지속적인 매출 성장세를 보이고 있다고 30일 밝혔다. ‘K-WAVE존’... 26일에는 새 앨범 ‘아리랑’을 입점시켜 글로벌 팬덤 관광객들의 발길을 모으고 있다. 오는 4월에는 그룹...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "신세계免, '빅뱅·지드래곤' K-팝 굿즈 확대…명동점 'K-트렌드 허브' 확... 방탄소년단(BTS), 블랙핑크, 빅뱅, 지드래곤(G-Dragon), NCT, 에이티즈, 베이비몬스터, 제로베이스원 등 다양한... 26일에는 새 앨범 '아리랑'(ARIRANG)을 입점시켜 글로벌 팬덤 관광객 시선을 사로잡고 있다. 내달에는 그룹...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "'K팝 특수'에…신세계면세점, 명동점 K-웨이브존 매출 '쑥' 방탄소년단(BTS), 블랙핑크, 빅뱅, 지드래곤(G-Dragon), NCT, 에이티즈, 베이비몬스터, 제로베이스원 등 다양한 K... 26일에는 새 앨범 ‘아리랑’(ARIRANG)을 입점시켜 글로벌 팬덤 관광객들의 발길을 더욱 모으고 있다. 오는...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "파트너십": [{"text": "[재계 투데이] 삼성전자, 방탄소년단과 글로벌 파트너십 발표 外 ◆삼성전자, 방탄소년단과 글로벌 파트너십 발표 삼성전자가 27일 하이브(HYBE)와 글로벌 파트너십을 발표하고 전 세계에서 펼쳐지는 방탄소년단의 컴백 콘서트인 BTS WORLD TOUR 아리랑(ARIRANG)에서 협업한다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "삼성전자, 갤럭시 S26 울트라로 BTS 월드투어 '아리랑' 실황 전달 삼성전자는 하이브(HYBE)와 글로벌 파트너십을 맺고 방탄소년단(BTS)의 컴백 공연인 BTS 월드 투어 '아리랑'에서 협업한다고 30일 밝혔다. 관객들이 쉽게 촬영하기 어려운 대규모 콘서트 현장의 다양한 순간과 분위기를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "'갤럭시S26 울트라'로 BTS 월드투어 '아리랑' 중계 삼성전자가 그룹 방탄소년단의 컴백콘서트 BTS 월드투어 '아리랑'을 갤럭시S26 울트라로 촬영해 팬들에게 공유한다. 삼성전자는 지난 27일 하이브와 글로벌 파트너십을 발표하고, 다음달 고양을 시작으로 6월 부산, 7월...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[산업 뉴스브리핑] &quot;집에서 키오스크 주문 연습&quot;… LG전자, 시니어 맞춤... 삼성전자는 하이브(HYBE)와 글로벌 파트너십을 맺고 전 세계에서 펼쳐지는 방탄소년단의 컴백 콘서트 'BTS WORLD TOUR ARIRANG(아리랑)'에서 협업한다. 현대차그룹은 국가적인 에너지 위기 극복을 위해 전 계열사 차원의...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "삼성전자, 방탄소년단 월드투어 '아리랑'과 글로벌 파트너십 발표 컨슈머타임스=곽민구 기자 | 삼성전자가 지난 27일 하이브(HYBE)와 글로벌 파트너십을 발표하고, 전 세계에서 펼쳐지는 방탄소년단의 컴백 콘서트인 BTS WORLD TOUR 'ARIRANG(아리랑)'에서 협업한다. 삼성전자는 이번...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "갤럭시-BTS, ‘아리랑 글로벌 투어’ 협력…콘서트 현장 울트라로 촬영 4년 만에 완전체로 컴백한 BTS가 삼성전자와 손을 잡고 콘서트 현장 영상을 전 세계에 갤럭시 폰으로 공유하기로 했다. 삼성전자와 하이브(HYBE)는 지난 27일 글로벌 파트너십을 발표하고 전 세계에서 펼쳐지는...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "삼성전자·하이브, BTS 월드투어 'ARIRANG' 글로벌 파트너십 발표 삼성전자가 27일 하이브(HYBE)와 글로벌 파트너십을 발표하고 방탄소년단의 컴백 월드투어 'ARIRANG'에서 협업한다고 밝혔다. BTS WORLD TOUR 'ARIRANG'은 4월 고양을 시작으로 6월 부산, 7월 런던 등 2027년까지 전 세계...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "카카오게임즈, 라인야후 품으로…다음 '뉴스 댓글' 부활[뉴스잇(IT)쥬] 삼성전자(005930)는 컴백 라이브로 전 세계 1840만 명의 시청자를 홀린 방탄소년단(BTS)의 월드투어 아리랑(ARIRANG)과 협업 계획을 발표했다. 삼성전자는 하이브(352820)와 글로벌 파트너십을 체결하고 BTS의 공연을 갤럭시로...", "platform": "네이버 뉴스", "date": "2026-03-29"}], "뷔": [{"text": "“영어 하는 목소리도 잘생겼다” BTS 뷔, 영어 공부 삼매경 한편 뷔는 최근 방탄소년단 완전체로 컴백해 글로벌한 관심을 얻고 있다. 미국 음악 전문 매체 빌보드에 따르면 방탄소년단의 정규 5집 ‘아리랑’(ARIRANG)은 메인 앨범차트 ‘빌보드 200’(4월 4일 자) 1위를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단(BTS), 3월 4주차 한터 주간차트 2관왕..독보적 인기 입증 한편, 방탄소년단(BTS / RM, 진, 슈가, 제이홉, 지민, 뷔, 정국)은 지난 20일 정규 5집 ‘ARIRANG(아리랑)’을 발매하며 3년 9개월 만에 완전체로 컴백했다. 소속사...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘세계 1위 미남’ 뷔, 잘생긴 이 배우 때문에 데뷔 못할 뻔? “할머니가... 알고 보니 뷔의 아버지 또한 과거 연예인이 꿈이었다고. 아버지의 꿈을 이루게 된 것에 대해서도 기뻐한 뷔는 최근 3년 9개월 만에 BTS 완전체로 컴백해 국내외를 오가며 활발히 활동 중이다.", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS, 신보 '아리랑'으로 애플 뮤직(Apple Music)서 역대 최고 기록 세웠다 방탄소년단(BTS). 애플 뮤직(Apple Music) 그룹 방탄소년단(BTS)의 신보 '아리랑'(ARIRANG)이 발매와 동시에... 또 컴백 당일 7시간 동안 진행된 'ARMY Radio' 특별 방송을 통해 데뷔 초창기부터 현재까지 그룹의 여정을...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 뷔 “아버지는 안되고 난 된 케이스, 연예인 꿈 대신 이뤘다” 한편 방탄소년단은 지난 20일 정규 5집 ‘아리랑’(ARIRANG)으로 컴백했으며 21일 서울 광화문 일대에서 ‘BTS 컴백 라이브: ARIRANG’을 열었다. ‘아리랑’은 지난 28일 영국 오피셜 앨범 차트 ‘톱 100’ 정상을 밟은 데 이어...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 뷔 “아버지는 안되고 나는 됐다…연예인 꿈 대신 이뤄” 지난 20일 정규 5집 ‘아리랑’을 발표하며 약 3년 9개월 만에 완전체로 컴백했다. 이튿날 서울 광화문 광장에서 열린 컴백 공연 ‘BTS 컴백 라이브: 아리랑’은 하루 동안 전 세계 약 1840만 명이 시청한 것으로 알려졌다.", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 뷔 &quot;아버지는 실패, 나는 성공&quot;…아버지 대신 꿈 이뤘다 방탄소년단은 지난 20일 3년 9개월 만에 5집 ‘아리랑’을 발표하며 완전체 컴백했다. 서울 광화문 광장에서 컴백 기념 공연 ‘BTS 컴백 라이브: 아리랑’은 당일 하루 동안 전 세계 1840만명이 시청한 것으로 알려졌다.", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“탤런트 준비하다 실패”…BTS 뷔, 아버지 꿈 대신 이뤘다 이튿날 서울 광화문 일대에서 ‘BTS 컴백 라이브: ARIRANG’을 개최하며 활동 신호탄을 쏘아올린 이들은 NBC 인기 프로그램 ‘더 투나잇 쇼 스타링 지미 팰런’에 출연하는 등 글로벌 행보를 이어가고 있다.", "platform": "네이버 뉴스", "date": "2026-03-30"}], "SWIMSIDE": [{"text": "스포티파이, 방탄소년단 컴백 기념 캠페인 'SWIMSIDE' 뉴욕 이어 한국에... 스포티파이(Spotify)가 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인 ‘SWIMSIDE’의 대장정을 공개했다.... 이번 캠페인은 지난 23일 미국 뉴욕 피어 17 (Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 컴백 기념 글로벌 이벤트 ‘SWIMSIDE’ 뉴욕 이어 한국서도 ‘성황’ 방탄소년단 컴백을 기념해 국내에서 3일 동안 진행한 글로벌 캠페인 ‘SWIMSIDE’를 30일 공개했다. 이번 캠페인은 지난 23일 미국 뉴욕 피어 17(Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한 막을 올렸다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "뉴욕 이어 한강서도 ‘SWIMSIDE’…크루즈 타고 ‘아리랑’ 체험 글로벌 오디오·음원 스트리밍 플랫폼 스포티파이가 방탄소년단의 컴백을 기념해 마련한 ‘SWIMSIDE’가... 지난 23일 미국 뉴욕 피어 17 (Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한 막을 올렸다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "뉴욕 이어 서울까지…BTS 팬 2000명 한강에 모였다 글로벌 음원 플랫폼 스포티파이가 그룹 '방탄소년단'(BTS) 컴백을 기념한 글로벌 캠페인 '스윔사이드(SWIMSIDE)'를 성공적으로 마쳤다고 30일 밝혔다. 이번 캠페인은 음악 감상을 넘어 팬들이 온·오프라인에서 함께...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이, 뉴욕 이어 ‘SWIMSIDE’ 한국서 진행…“BTS 컴백 기념 팬 ... 스포티파이(Spotify)는 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인 ‘SWIMSIDE’의 대장정을... 이번 캠페인은 지난 23일 미국 뉴욕 피어 17 (Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한 막을...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“뉴욕이 들썩, 한강이 물들었다”…BTS ‘SWIMSIDE’ 글로벌 열기 글로벌 오디오·음원 스트리밍 플랫폼 스포티파이가 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인... 캠페인의 시작은 지난 23일 미국 뉴욕 피어 17에서 열린 ‘Spotify X BTS SWIMSIDE’였다. 스포티파이 내 방탄소년단...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이X방탄소년단 'SWIMSIDE', 뉴욕 이어 한국서 몰입형 경험 선사 스포티파이(Spotify) 가 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인 'SWIMSIDE'의 대장정을 공개했다.... 이번 캠페인은 지난 23일 미국 뉴욕 피어 17 (Pier 17)에서 개최된 'Spotify X BTS SWIMSIDE'를 시작으로 화려한 막을...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[BTS News] '북청사자머리 걔' 방탄소년단 지민, 연일 화제 헤어스타일링... 뷰어스 반경림 기­자 tldkdhktp91@naver.com 방탄소년단 지민(BTS)이 컴백 후 선보인 무대는 물론 헤어스타일까지 연일 화제다.최근 방탄소년단은 미국 뉴욕에서 열린 'Spotify X BTS: SWIMSIDE'(스포티파이 X 비티에스: 스윔사이드)...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "No. 29": [{"text": "2025개 폐파이프로 되살아난 신라의 종소리, APEC 이후 경주의 새로운 야... 29’ 속, 성덕대왕신종 맥놀이 현상 한원석 작가 ‘환영’ 작품과 ‘예술적 공명’ 전 세계적인 컴백 열풍을 일으키고 있는 BTS(방탄소년단)의 정규 5집 수록곡 ‘No. 29’가 화제인 가운데, 경주 보문관광단지에 설치된...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 신곡 'No. 29' 뜨자 경주 보문단지 설치미술 관심 급부상 컴백 열풍을 일으키고 있는 방탄소년단(BTS)의 정규 5집 수록곡 'No. 29'가 화제인 가운데 경주 보문관광단지에 설치된 대형 예술 작품 '환영(環影, Void Circle)'이 성덕대왕신종에 대한 완벽한 '예술적 오마주'를 이루며...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 신곡이 불러온 경주 예술 작품 재조명 방탄소년단(BTS)의 정규 5집 수록곡 'No. 29'가 전 세계적 컴백 열풍을 일으키며 경주의 한 설치미술 작품이 새롭게 조명받고 있다. 국보 제29호 성덕대왕신종의 맥놀이 현상을 현대적으로 재해석한 이 곡이 인기를 끌면서...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS ‘No.29’가 깨운 신라의 울림…경주 ‘환영’으로 되살아나다 경주보문관광단지 육부촌 앞에 설치된 설치미술작품 '환영'.(사지=경북문화관광공사 제공) 전 세계적인 컴백 열풍을 일으키고 있는 BTS(방탄소년단)의 정규 5집 수록곡 ‘No. 29’가 화제를 모으는 가운데, 경주...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "컴백 열풍 BTS 신곡 ‘No. 29’뜨자 경주 보문단지 설치미술 관심 ‘급부... [경북문화관광공사 제공] 전 세계적인 컴백 열풍을 일으키고 있는 BTS(방탄소년단)의 정규 5집 수록곡 ‘No. 29’가 화제인 가운데 경주 보문관광단지에 설치된 대형 예술 작품 ‘환영(環影, Void Circle)’이...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 신곡 ‘No. 29’ 뜨자 경주 보문단지 설치미술 관심 급부상 전 세계적인 컴백 열풍을 일으키고 있는 BTS(방탄소년단)의 정규 5집 수록곡 ‘No. 29’가 화제인 가운데, 경주 보문관광단지에 설치된 대형 예술 작품 ‘환영(環影, Void Circle)’이 관심을 끌고 있다.최근 발매된 BTS의...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "BTS 'No. 29'와 경주의 '환영', 성덕대왕신종에 바치는 현대적 예술 오마... 전 세계적인 컴백 열풍을 일으키고 있는 BTS(방탄소년단)의 정규 5집 수록곡 'No. 29'가 신라 천년의 소리, 성덕대왕신종의 울림을 현대적으로 재해석하며 큰 주목을 받고 있다.(육부촌 앞에 설치한 대형 예술 작품 '환영...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "컴백 열풍 BTS 신곡 ‘No. 29’ 뜨자, 보문 육부촌 설치미술 인기 급부상 BTS(방탄소년단)의 글로벌 영향력과 한원석 작가의 수준 높은 예술적 통찰이 만나 경주가 현대적 감각의 ‘야간 예술 도시’로 거듭나고 있다” 전 세계적인 컴백 열풍을 일으키고 있는 BTS의 정규 5집 수록곡 ‘No. 29’...", "platform": "네이버 뉴스", "date": "2026-03-29"}], "공연": [{"text": "한류, 이젠 ‘글로벌 라이프스타일’ 중심으로 우뚝!…부정적 시각도 여... 한류 핵심 3대장 ‘음식·드라마·음악’ 1인당 월평균 소비 14.7시간·지출 16.6달러 부정적 영향으로 상업성·외부 요인 꼽혀 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 무료 복귀 공연 ‘BTS 컴백 라이브...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "삼성전자, 갤럭시 S26 울트라로 BTS 월드투어 '아리랑' 실황 전달 삼성전자는 하이브(HYBE)와 글로벌 파트너십을 맺고 방탄소년단(BTS)의 컴백 공연인 BTS 월드 투어 '아리랑'에서 협업한다고 30일 밝혔다. 관객들이 쉽게 촬영하기 어려운 대규모 콘서트 현장의 다양한 순간과 분위기를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "한류, 음식·뷰티부터 캐릭터·공연까지 세계를 뒤흔든 방탄소년단(BTS) 광화문광장 공연 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 정규 5집 ‘아리랑’(ARIRANG) 발매를 기념해 무료 공연 ‘BTS 컴백 라이브: 아리랑’(BTS THE COMEBACK LIVE｜ARIRANG)을...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 컴백 주말, 광화문 카드사용 0.5%↓…외국인 결제는 74%↑ 반면 BTS 컴백 주말 3일간 외국인 소비는 급증했다. 이 기간 외국인 카드승인액은 약 660만원으로 74.3% 늘었다. 공연 당일은 120만원으로 1년 전보다 30.2% 줄었으나, 공연 전날(380만원)과 다음 날(160만원) 각각 141....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 뷔 “아버지는 안되고 나는 됐다…연예인 꿈 대신 이뤄” 지난 20일 정규 5집 ‘아리랑’을 발표하며 약 3년 9개월 만에 완전체로 컴백했다. 이튿날 서울 광화문 광장에서 열린 컴백 공연 ‘BTS 컴백 라이브: 아리랑’은 하루 동안 전 세계 약 1840만 명이 시청한 것으로 알려졌다.", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이·넷플, 'K-수혈'로 이용자 수 급증 지난 21일 서울 광화문 일대에서 진행된 'BTS 컴백 라이브: 아리랑(ARIRANG)'이 넷플릭스 단독으로 생중계된 영향이다. 공연이 열린 지난 21일 넷플릭스의 국내 일간활성이용자수(DAU)는 약 578만명으로 전날(약 369만명)...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 뷔 &quot;아버지는 실패, 나는 성공&quot;…아버지 대신 꿈 이뤘다 방탄소년단은 지난 20일 3년 9개월 만에 5집 ‘아리랑’을 발표하며 완전체 컴백했다. 서울 광화문 광장에서 컴백 기념 공연 ‘BTS 컴백 라이브: 아리랑’은 당일 하루 동안 전 세계 1840만명이 시청한 것으로 알려졌다.", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단 '아리랑' 빌보드200 정상 등극 앨범 발매 기념 무료 공연 'BTS 컴백 라이브: 아리랑'은 광화문 광장을 가득 메웠고, 스포티파이에서는 발매 첫날 전곡을 톱14에 올리는 기록을 세웠다. BTS 소속사 빅히트 뮤직은 &quot;아미와 함께 만들어 낸 성과&quot;라며...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "컴백": [{"text": "한류, 이젠 ‘글로벌 라이프스타일’ 중심으로 우뚝!…부정적 시각도 여... 한류 핵심 3대장 ‘음식·드라마·음악’ 1인당 월평균 소비 14.7시간·지출 16.6달러 부정적 영향으로 상업성·외부 요인 꼽혀 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 무료 복귀 공연 ‘BTS 컴백 라이브...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“영어 하는 목소리도 잘생겼다” BTS 뷔, 영어 공부 삼매경 한편 뷔는 최근 방탄소년단 완전체로 컴백해 글로벌한 관심을 얻고 있다. 미국 음악 전문 매체 빌보드에 따르면 방탄소년단의 정규 5집 ‘아리랑’(ARIRANG)은 메인 앨범차트 ‘빌보드 200’(4월 4일 자) 1위를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단(BTS), 3월 4주차 한터 주간차트 2관왕..독보적 인기 입증 한편, 방탄소년단(BTS / RM, 진, 슈가, 제이홉, 지민, 뷔, 정국)은 지난 20일 정규 5집 ‘ARIRANG(아리랑)’을 발매하며 3년 9개월 만에 완전체로 컴백했다. 소속사...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "2025개 폐파이프로 되살아난 신라의 종소리, APEC 이후 경주의 새로운 야... 29’ 속, 성덕대왕신종 맥놀이 현상 한원석 작가 ‘환영’ 작품과 ‘예술적 공명’ 전 세계적인 컴백 열풍을 일으키고 있는 BTS(방탄소년단)의 정규 5집 수록곡 ‘No. 29’가 화제인 가운데, 경주 보문관광단지에 설치된...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 넷플릭스 다큐 엔딩 'SWIM'스튜디오 영상 별도 공개하자 글로벌 팬덤... 넷플릭스가 BTS 다큐멘터리 《BTS: 더 리턴》의 피날레를 장식한 'SWIM' 스튜디오 라이브 영상을 별도... &quot;이런 곡으로 컴백한다고? 멋지지 않겠어?&quot;라며 분위기를 이끌었고, RM도 &quot;이제 우리도 어른스러운 분위기를 낼...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[재계 투데이] 삼성전자, 방탄소년단과 글로벌 파트너십 발표 外 ◆삼성전자, 방탄소년단과 글로벌 파트너십 발표 삼성전자가 27일 하이브(HYBE)와 글로벌 파트너십을 발표하고 전 세계에서 펼쳐지는 방탄소년단의 컴백 콘서트인 BTS WORLD TOUR 아리랑(ARIRANG)에서 협업한다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“수사 다 했는데 멈춰 있나”···방시혁 ‘부정거래’ 송치 지연 배경... BTS 컴백과 수사 지휘 라인 인사 등이 수사 일정에 영향을 미쳤다는 분석이다. 지난 1월29일 법무부가 실시한 검찰 인사에서 방 의장 수사를 담당하던 최상훈 서울남부지검 금융·증권범죄합동수사부 부부장검사는...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "삼성전자, 갤럭시 S26 울트라로 BTS 월드투어 '아리랑' 실황 전달 삼성전자는 하이브(HYBE)와 글로벌 파트너십을 맺고 방탄소년단(BTS)의 컴백 공연인 BTS 월드 투어 '아리랑'에서 협업한다고 30일 밝혔다. 관객들이 쉽게 촬영하기 어려운 대규모 콘서트 현장의 다양한 순간과 분위기를...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "진": [{"text": "방탄소년단(BTS), 3월 4주차 한터 주간차트 2관왕..독보적 인기 입증 한편, 방탄소년단(BTS / RM, 진, 슈가, 제이홉, 지민, 뷔, 정국)은 지난 20일 정규 5집 ‘ARIRANG(아리랑)’을 발매하며 3년 9개월 만에 완전체로 컴백했다. 소속사...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS, 신보 '아리랑'으로 애플 뮤직(Apple Music)서 역대 최고 기록 세웠다 방탄소년단(BTS). 애플 뮤직(Apple Music) 그룹 방탄소년단(BTS)의 신보 '아리랑'(ARIRANG)이 발매와 동시에... 또 컴백 당일 7시간 동안 진행된 'ARMY Radio' 특별 방송을 통해 데뷔 초창기부터 현재까지 그룹의 여정을...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS '아리랑' 빌보드 정상 찍었다…통산 7번째 &quot;저희의 지금 공통점이 저희는 저희를 사랑한다는 것과 한국인이라는 것밖에 없는 것 같아요.&quot; 컴백과... [화면제공 빅히트 뮤직 넷플릭스 위버스] [영상편집 이채린] [그래픽 남진희] #BTS #빌보드 #방탄소년단...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS '아리랑', 英·美 메인 앨범 차트 1위 동시 석권 방탄소년단(BTS)빅히트 뮤직·넷플릭스 제공. 재판매 및 DB 금지) 그룹 방탄소년단(BTS)이 정규 5집... 방탄소년단은 '아리랑' 발표 다음날인 지난 21일 서울 광화문광장에서 컴백 무대를 가진 뒤, 미국으로 향해...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이, 방탄소년단 컴백 기념 캠페인 'SWIMSIDE' 뉴욕 이어 한국에... 스포티파이(Spotify)가 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인 ‘SWIMSIDE’의 대장정을 공개했다.... 이번 캠페인은 지난 23일 미국 뉴욕 피어 17 (Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이·넷플, 'K-수혈'로 이용자 수 급증 지난 21일 서울 광화문 일대에서 진행된 'BTS 컴백 라이브: 아리랑(ARIRANG)'이 넷플릭스 단독으로 생중계된 영향이다. 공연이 열린 지난 21일 넷플릭스의 국내 일간활성이용자수(DAU)는 약 578만명으로 전날(약 369만명)...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단, ‘아리랑’ 빌보드 1위로 우려 지웠다 지난 21일 광화문 광장에서 진행된 ‘BTS 컴백 라이브: ARIRANG’에 경찰 추산 23만~26만명이 모일 거로 예측했으나, 실상 공연이 진행되자 실제 인파는 절반도 못 미치게 집계됐다. 서울시 실시간 인파 데이터에...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘아틀라스와 공존, BTS의 복귀’ 매거진으로 본다 ‘컴백, BTS’ 섹션에서는 약 3년 9개월 만에 완전체로 복귀해 광화문 공연을 성공적으로 마친 BTS에 대해 다뤘다. 하이브는 한경협 회원사이기도 하다. 넷플릭스 프로그램 ‘흑백요리사2’에 출연한 박효남 셰프의...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "시청자": [{"text": "'강호동네서점' 옥동식, 사실은 '의사' 꿈꾸던 수재?! 최근 BTS 뉴욕 컴백의 뒤풀이 장소로 화제가 된 '옥동식'의 대표 메뉴 '돼지곰탕'의 탄생 비화부터 터닝포인트가 된 '흑백요리사' 도전 비하인드까지 쏟아내며 시청자들의 뜨거운 반응을 끌어냈다. 그는 '옥동식'이라는...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "'K-곰탕 명인' 옥동식… &quot;삶의 역경도 우려낸 곰탕 같아&quot; 옥동식은 최근 BTS 뉴욕 컴백의 뒤풀이 장소로 화제가 된 ‘옥동식’의 대표 메뉴 ‘돼지곰탕’의 탄생 비화부터 터닝포인트가 된 ‘흑백요리사’ 도전 비하인드까지 쏟아내며 시청자들의 뜨거운 반응을 끌어냈다. '옥동식...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "‘강호동네서점’ 옥동식 성공 비하인드 최근 BTS 뉴욕 컴백의 뒤풀이 장소로 화제가 된 ‘옥동식’의 대표 메뉴 ‘돼지곰탕’의 탄생 비화부터 터닝포인트가 된 &lt;흑백요리사&gt; 도전 비하인드까지 쏟아내며 시청자들의 뜨거운 반응을 끌어냈다. 그는 ‘옥동식’...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "방탄소년단도 반한 옥동식은 누구?(‘강호동네서점’) 최근 BTS 뉴욕 컴백의 뒤풀이 장소로 화제가 된 ‘옥동식’의 대표 메뉴 ‘돼지곰탕’의 탄생 비화부터 터닝포인트가 된 ‘흑백요리사’ 도전 비하인드까지 쏟아내며 시청자들의 뜨거운 반응을 끌어냈다. 그는...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "카카오게임즈, 라인야후 품으로…다음 '뉴스 댓글' 부활[뉴스잇(IT)쥬] 삼성전자(005930)는 컴백 라이브로 전 세계 1840만 명의 시청자를 홀린 방탄소년단(BTS)의 월드투어 아리랑(ARIRANG)과 협업 계획을 발표했다. 삼성전자는 하이브(352820)와 글로벌 파트너십을 체결하고 BTS의 공연을 갤럭시로...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "BTS 사로잡은 '돼지곰탕' 옥동식, 성공 비하인드 대방출[강호동네 서점... 사진=쿠팡플레이 최근 BTS 뉴욕 컴백의 뒤풀이 장소로 화제가 된 '옥동식'의 대표 메뉴 '돼지곰탕'의 탄생 비화부터 터닝포인트가 된 '흑백요리사' 도전 비하인드까지 쏟아내며 시청자들의 뜨거운 반응을 끌어냈다. 그는...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "BTS도 반한 옥동식, 의사 파일럿 꿈꾸던 수재였다(강호동네서점) 최근 BTS 뉴욕 컴백의 뒤풀이 장소로 화제가 된 ‘옥동식’ 대표 메뉴 ‘돼지곰탕’ 탄생 비화부터 터닝포인트가 된 '흑백요리사' 도전 비하인드까지 쏟아내며 시청자들의 뜨거운 반응을 끌어냈다. 옥동식은 ‘옥동식’...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "[K-중고차 비상대계①] 규제 브레이크 걸린 'K-중고차', 리빌딩이 필요... 이날 열린 'BTS 컴백 라이브: 아리랑' 공연 현장에는 약 4~10만 명의 관객이 몰렸고, 넷플릭스 실시간·스트리밍 공연 시청자는 약 1840만 명을 넘어섰다. 가히 케이팝(K-팝)과 'K-팝 제왕'의 저력을 다시금 확인한 성과였다....", "platform": "네이버 뉴스", "date": "2026-03-27"}], "SWIM": [{"text": "BTS 넷플릭스 다큐 엔딩 'SWIM'스튜디오 영상 별도 공개하자 글로벌 팬덤... 넷플릭스가 BTS 다큐멘터리 《BTS: 더 리턴》의 피날레를 장식한 'SWIM' 스튜디오 라이브 영상을 별도... &quot;이런 곡으로 컴백한다고? 멋지지 않겠어?&quot;라며 분위기를 이끌었고, RM도 &quot;이제 우리도 어른스러운 분위기를 낼...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이, 방탄소년단 컴백 기념 캠페인 'SWIMSIDE' 뉴욕 이어 한국에... 스포티파이(Spotify)가 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인 ‘SWIMSIDE’의 대장정을 공개했다.... 이번 캠페인은 지난 23일 미국 뉴욕 피어 17 (Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "'컴백' BTS, 美빌보드 메인앨범 차트 이어 싱글 '핫100'도 1위 가능성 ↑... 그룹 방탄소년단(BTS)이 정규 5집 '아리랑'(ARIRANG)으로 미국 빌보드 메인 앨범 차트인 '빌보드 200' 정상에 오르면서, 타이틀곡 '스윔'(SWIM)으로 메인 싱글 차트인 '핫 100'까지 석권할 가능성도 높아지고 있다. 미국...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 컴백 기념 글로벌 이벤트 ‘SWIMSIDE’ 뉴욕 이어 한국서도 ‘성황’ 방탄소년단 컴백을 기념해 국내에서 3일 동안 진행한 글로벌 캠페인 ‘SWIMSIDE’를 30일 공개했다. 이번 캠페인은 지난 23일 미국 뉴욕 피어 17(Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한 막을 올렸다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "뉴욕 이어 한강서도 ‘SWIMSIDE’…크루즈 타고 ‘아리랑’ 체험 글로벌 오디오·음원 스트리밍 플랫폼 스포티파이가 방탄소년단의 컴백을 기념해 마련한 ‘SWIMSIDE’가... 지난 23일 미국 뉴욕 피어 17 (Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한 막을 올렸다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "뉴욕 이어 서울까지…BTS 팬 2000명 한강에 모였다 글로벌 음원 플랫폼 스포티파이가 그룹 '방탄소년단'(BTS) 컴백을 기념한 글로벌 캠페인 '스윔사이드(SWIMSIDE)'를 성공적으로 마쳤다고 30일 밝혔다. 이번 캠페인은 음악 감상을 넘어 팬들이 온·오프라인에서 함께...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이, 뉴욕 이어 ‘SWIMSIDE’ 한국서 진행…“BTS 컴백 기념 팬 ... 스포티파이(Spotify)는 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인 ‘SWIMSIDE’의 대장정을... 이번 캠페인은 지난 23일 미국 뉴욕 피어 17 (Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한 막을...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“뉴욕이 들썩, 한강이 물들었다”…BTS ‘SWIMSIDE’ 글로벌 열기 글로벌 오디오·음원 스트리밍 플랫폼 스포티파이가 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인... 캠페인의 시작은 지난 23일 미국 뉴욕 피어 17에서 열린 ‘Spotify X BTS SWIMSIDE’였다. 스포티파이 내 방탄소년단...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "소비": [{"text": "한류, 이젠 ‘글로벌 라이프스타일’ 중심으로 우뚝!…부정적 시각도 여... 한류 핵심 3대장 ‘음식·드라마·음악’ 1인당 월평균 소비 14.7시간·지출 16.6달러 부정적 영향으로 상업성·외부 요인 꼽혀 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 무료 복귀 공연 ‘BTS 컴백 라이브...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 컴백 주말, 광화문 카드사용 0.5%↓…외국인 결제는 74%↑ 반면 BTS 컴백 주말 3일간 외국인 소비는 급증했다. 이 기간 외국인 카드승인액은 약 660만원으로 74.3% 늘었다. 공연 당일은 120만원으로 1년 전보다 30.2% 줄었으나, 공연 전날(380만원)과 다음 날(160만원) 각각 141....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 컴백에도 '광화문 소비' 제자리…외국인·MZ만 웃었다 그룹 방탄소년단(BTS) 컴백 공연이 열린 주말, 서울 광화문 일대 소비는 기대만큼 늘지 않은 것으로 나타났다. 다만 외국인과 2030세대를 중심으로 소비 구조가 재편되며, 특정 업종과 계층에 한정된 '선별적 소비...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 특수 기대했는데…“광화문은 구경만” 카드 사용 ‘뚝’ 줄어든 이... 방탄소년단(BTS) 컴백 공연이 열린 주말, 서울 광화문 일대 카드 소비가 예상과 다른 흐름을 보였다. 전체 사용액은 사실상 제자리걸음에 머문 반면 외국인과 2030 세대를 중심으로 소비 구조만 뚜렷하게 재편된...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 공연 당일, 카드 소비 0.5% 줄었다 BTS 컴백 주말의 3일간 외국인 카드승인액은 약 660만원으로 74.3% 늘었다. 공연 당일은 120만원으로 1년 전보다 30.2% 줄었으나 공연 전날(380만원)과 다음날(160만원) 각각 141.3%, 198.7% 증가했다. 공연 당일 소비가...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 컴백 주말, 광화문 카드 사용 0.5%↓…외국인 결제는 74% 뛰어 연령별로 볼 때 BTS 컴백 주말에 젊은 층의 소비가 늘었습니다. 20대(2천820만 원)와 30대(9천970만 원)의 카드 승인액이 12.8%, 3.1%씩 증가했습니다. 40대(8천950만 원)도 0.64% 소폭 늘었습니다. 반면 50대(6천810만 원)와...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 컴백주말, 광화문 카드사용 0.5%감소…외국인 결제는 74% 뛰어 연령별로 볼 때 BTS 컴백 주말에 젊은 층의 소비가 늘었습니다. 20대(2천820만원)와 30대(9천970만원)의 카드승인액이 12.8%, 3.1%씩 증가했습니다. 40대(8천950만원)도 0.64% 소폭 늘었습니다. 반면 50대(6천810만원)와...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 광화문 공연 매출, 식사류 보다 K-뷰티 제품 더 소비 방탄소년단(BTS)의 광화문 컴백 공연이 서울 도심 상권의 소비 지도를 단숨에 바꿔놓았다. 전체 매출 규모는 전년 수준에 머물렀으나, 외국인과 MZ세대가 주도하는 ‘팬덤 경제’가 특정 업종의 매출을 2배 이상 끌어...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "빌보드": [{"text": "“영어 하는 목소리도 잘생겼다” BTS 뷔, 영어 공부 삼매경 한편 뷔는 최근 방탄소년단 완전체로 컴백해 글로벌한 관심을 얻고 있다. 미국 음악 전문 매체 빌보드에 따르면 방탄소년단의 정규 5집 ‘아리랑’(ARIRANG)은 메인 앨범차트 ‘빌보드 200’(4월 4일 자) 1위를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS '아리랑' 빌보드 정상 찍었다…통산 7번째 &quot;저희의 지금 공통점이 저희는 저희를 사랑한다는 것과 한국인이라는 것밖에 없는 것 같아요.&quot; 컴백과... [화면제공 빅히트 뮤직 넷플릭스 위버스] [영상편집 이채린] [그래픽 남진희] #BTS #빌보드 #방탄소년단...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 다큐 공개→방시혁 의장 디렉팅 논란 속 '아리랑' 빌보드 200 1위…&quot;... 이달 27일에는 넷플릭스를 통해 BTS 완전체 컴백 비하인드를 담은 약 90분 분량의 다큐멘터리 'BTS: 더 리턴'이 공개됐다. 해당 다큐멘터리에는 앨범 작업 과정에서 멤버들이 'BTS 2.0'이라는 새로운 방향성을 두고...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단 '아리랑' 빌보드200 정상 등극 앨범 발매 기념 무료 공연 'BTS 컴백 라이브: 아리랑'은 광화문 광장을 가득 메웠고, 스포티파이에서는 발매 첫날 전곡을 톱14에 올리는 기록을 세웠다. BTS 소속사 빅히트 뮤직은 &quot;아미와 함께 만들어 낸 성과&quot;라며...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단, ‘아리랑’ 빌보드 1위로 우려 지웠다 지난 21일 광화문 광장에서 진행된 ‘BTS 컴백 라이브: ARIRANG’에 경찰 추산 23만~26만명이 모일 거로 예측했으나, 실상 공연이 진행되자 실제 인파는 절반도 못 미치게 집계됐다. 서울시 실시간 인파 데이터에...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "컴백과 동시에 정상…방탄소년단 '아리랑', 美 '빌보드 200' 1위 그룹 방탄소년단(BTS)이 '아리랑'으로 또 한 번 미국 '빌보드 200' 정상에 오른 가운데, 빌보드에서 각종 신기록을 세우며 대중적인 인기를 과시했다. 미국 음악 전문 매체 빌보드가 30일 공식 홈페이지에...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "'컴백' BTS, 美빌보드 메인앨범 차트 이어 싱글 '핫100'도 1위 가능성 ↑... 그룹 방탄소년단(BTS)이 정규 5집 '아리랑'(ARIRANG)으로 미국 빌보드 메인 앨범 차트인 '빌보드 200' 정상에 오르면서, 타이틀곡 '스윔'(SWIM)으로 메인 싱글 차트인 '핫 100'까지 석권할 가능성도 높아지고 있다. 미국...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘컴백’ 동시에 신기록 제조 나선 BTS… ‘아리랑’ ‘빌보드 200’ 7번... 3년 9개월 만에 완전체 컴백을 한 그룹 방탄소년단(BTS)이 정규 5집 ‘아리랑’(ARIRANG)으로 영국에 이어 미국 앨범 차트 정상을 차지했다. 방탄소년단이 ‘빌보드 200’에서 1위를 기록한 것은 ‘아리랑’이...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "스포티파이 SWIMSIDE": [], "소비 변화": [], "광화문 공연": [{"text": "‘아틀라스와 공존, BTS의 복귀’ 매거진으로 본다 ‘컴백, BTS’ 섹션에서는 약 3년 9개월 만에 완전체로 복귀해 광화문 공연을 성공적으로 마친 BTS에 대해 다뤘다. 하이브는 한경협 회원사이기도 하다. 넷플릭스 프로그램 ‘흑백요리사2’에 출연한 박효남 셰프의...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 광화문 공연 매출, 식사류 보다 K-뷰티 제품 더 소비 방탄소년단(BTS)의 광화문 컴백 공연이 서울 도심 상권의 소비 지도를 단숨에 바꿔놓았다. 전체 매출 규모는 전년 수준에 머물렀으나, 외국인과 MZ세대가 주도하는 ‘팬덤 경제’가 특정 업종의 매출을 2배 이상 끌어...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "K팝 따라 왔다가 가격에 '깜짝'…관광 코리아 흔드는 '바가지 리스크' &quot; 방탄소년단(BTS) 광화문 공연을 앞둔 3월20일 오후 서울 명동의 한 K팝 굿즈 매장을 찾은 외국인 관광객 30여... 방탄소년단 컴백 공연으로 시작된 '보랏빛 특수'가 당분간 이어질 것으로 보이는 가운데, 과도한 가격이...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "한 주간의 이슈 검색어 Top10 [시선뉴스 키워드] BTS 광화문 공연 방탄소년단의 컴백 공연 'BTS 컴백 라이브: 아리랑'이 넷플릭스를 통해 전 세계에 생중계되며 77개국에서 1위를 기록하는 저력을 과시했다. 온라인 콘텐츠 순위 집계 사이트 플릭스...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "BTS 컴백쇼, 광화문·명동이 핫플 아니야?… 외국인들 돈은 '이곳'에서 ... 방탄소년단(BTS) 광화문광장 공연을 찾은 외국인 관광객이 방문 인원은 명동·광화문 일대에 집중됐지만 소비 증가세는 성수동에서 가장 두드러진 것으로 나타났다. 29일 한국관광데이터랩에 따르면 BTS 광화문 공연...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "'BTS 컴백' 광화문 열기...'서울마이소울 라운지' 팝업스토어 이어간다 지난 21일 방탄소년단(BTS) 광화문 공연 관람을 위해 서울을 방문한 관람객들에게 도시 브랜드를 홍보하고... 특히 BTS 공연 다음 날인 22일에는 내국인(42.37%)보다 외국인(57.63) 방문객이 더 많이 방문했다. 서울마이소울...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "북극성 별자리 지상에 연출한 듯한 BTS 광화문 공연 절대 움직이지 않는 북극성을 진정한 자아로 표현 3월 21일 서울 광화문광장에서 열린 BTS(방탄소년단) 컴백 공연장은 자미원(紫薇垣: 하늘의 북극성을 중심으로 한 별자리 구역)을 연출한 듯한 분위기였다. BTS 팬덤...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "'BTS 컴백' 광화문 공연 관람객 25% 외국인 지난 21일 방탄소년단 컴백 공연이 열린 광화문광장 일대를 찾은 외국인 관람객은 1만9천여명이었던 것으로 서울시 인구 데이터에 집계됐습니다. 서울시 생활인구 데이터에 따르면 21일 오후 8시부터 9시사이...", "platform": "네이버 뉴스", "date": "2026-03-28"}], "스포티파이": [{"text": "스포티파이, 방탄소년단 컴백 기념 캠페인 'SWIMSIDE' 뉴욕 이어 한국에... 스포티파이(Spotify)가 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인 ‘SWIMSIDE’의 대장정을 공개했다.... 이번 캠페인은 지난 23일 미국 뉴욕 피어 17 (Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이·넷플, 'K-수혈'로 이용자 수 급증 지난 21일 서울 광화문 일대에서 진행된 'BTS 컴백 라이브: 아리랑(ARIRANG)'이 넷플릭스 단독으로 생중계된 영향이다. 공연이 열린 지난 21일 넷플릭스의 국내 일간활성이용자수(DAU)는 약 578만명으로 전날(약 369만명)...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단 '아리랑' 빌보드200 정상 등극 앨범 발매 기념 무료 공연 'BTS 컴백 라이브: 아리랑'은 광화문 광장을 가득 메웠고, 스포티파이에서는 발매 첫날 전곡을 톱14에 올리는 기록을 세웠다. BTS 소속사 빅히트 뮤직은 &quot;아미와 함께 만들어 낸 성과&quot;라며...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "뉴욕 이어 한강서도 ‘SWIMSIDE’…크루즈 타고 ‘아리랑’ 체험 글로벌 오디오·음원 스트리밍 플랫폼 스포티파이가 방탄소년단의 컴백을 기념해 마련한 ‘SWIMSIDE’가... 지난 23일 미국 뉴욕 피어 17 (Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한 막을 올렸다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "뉴욕 이어 서울까지…BTS 팬 2000명 한강에 모였다 글로벌 음원 플랫폼 스포티파이가 그룹 '방탄소년단'(BTS) 컴백을 기념한 글로벌 캠페인 '스윔사이드(SWIMSIDE)'를 성공적으로 마쳤다고 30일 밝혔다. 이번 캠페인은 음악 감상을 넘어 팬들이 온·오프라인에서 함께...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이, 뉴욕 이어 ‘SWIMSIDE’ 한국서 진행…“BTS 컴백 기념 팬 ... 스포티파이(Spotify)는 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인 ‘SWIMSIDE’의 대장정을... 이번 캠페인은 지난 23일 미국 뉴욕 피어 17 (Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한 막을...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“뉴욕이 들썩, 한강이 물들었다”…BTS ‘SWIMSIDE’ 글로벌 열기 글로벌 오디오·음원 스트리밍 플랫폼 스포티파이가 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인... 캠페인의 시작은 지난 23일 미국 뉴욕 피어 17에서 열린 ‘Spotify X BTS SWIMSIDE’였다. 스포티파이 내 방탄소년단...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이X방탄소년단 'SWIMSIDE', 뉴욕 이어 한국서 몰입형 경험 선사 스포티파이(Spotify) 가 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인 'SWIMSIDE'의 대장정을 공개했다.... 이번 캠페인은 지난 23일 미국 뉴욕 피어 17 (Pier 17)에서 개최된 'Spotify X BTS SWIMSIDE'를 시작으로 화려한 막을...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "앨범": [{"text": "“영어 하는 목소리도 잘생겼다” BTS 뷔, 영어 공부 삼매경 한편 뷔는 최근 방탄소년단 완전체로 컴백해 글로벌한 관심을 얻고 있다. 미국 음악 전문 매체 빌보드에 따르면 방탄소년단의 정규 5집 ‘아리랑’(ARIRANG)은 메인 앨범차트 ‘빌보드 200’(4월 4일 자) 1위를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS '아리랑', 英·美 메인 앨범 차트 1위 동시 석권 방탄소년단(BTS)빅히트 뮤직·넷플릭스 제공. 재판매 및 DB 금지) 그룹 방탄소년단(BTS)이 정규 5집... 방탄소년단은 '아리랑' 발표 다음날인 지난 21일 서울 광화문광장에서 컴백 무대를 가진 뒤, 미국으로 향해...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 뷔 “아버지는 안되고 난 된 케이스, 연예인 꿈 대신 이뤘다” 한편 방탄소년단은 지난 20일 정규 5집 ‘아리랑’(ARIRANG)으로 컴백했으며 21일 서울 광화문 일대에서 ‘BTS 컴백 라이브: ARIRANG’을 열었다. ‘아리랑’은 지난 28일 영국 오피셜 앨범 차트 ‘톱 100’ 정상을 밟은 데 이어...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 다큐 공개→방시혁 의장 디렉팅 논란 속 '아리랑' 빌보드 200 1위…&quot;... 이달 27일에는 넷플릭스를 통해 BTS 완전체 컴백 비하인드를 담은 약 90분 분량의 다큐멘터리 'BTS: 더 리턴'이 공개됐다. 해당 다큐멘터리에는 앨범 작업 과정에서 멤버들이 'BTS 2.0'이라는 새로운 방향성을 두고...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단 '아리랑' 빌보드200 정상 등극 앨범 발매 기념 무료 공연 'BTS 컴백 라이브: 아리랑'은 광화문 광장을 가득 메웠고, 스포티파이에서는 발매 첫날 전곡을 톱14에 올리는 기록을 세웠다. BTS 소속사 빅히트 뮤직은 &quot;아미와 함께 만들어 낸 성과&quot;라며...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "'컴백' BTS, 美빌보드 메인앨범 차트 이어 싱글 '핫100'도 1위 가능성 ↑... 그룹 방탄소년단(BTS)이 정규 5집 '아리랑'(ARIRANG)으로 미국 빌보드 메인 앨범 차트인 '빌보드 200' 정상에 오르면서, 타이틀곡 '스윔'(SWIM)으로 메인 싱글 차트인 '핫 100'까지 석권할 가능성도 높아지고 있다. 미국...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘컴백’ 동시에 신기록 제조 나선 BTS… ‘아리랑’ ‘빌보드 200’ 7번... 3년 9개월 만에 완전체 컴백을 한 그룹 방탄소년단(BTS)이 정규 5집 ‘아리랑’(ARIRANG)으로 영국에 이어 미국 앨범 차트 정상을 차지했다. 방탄소년단이 ‘빌보드 200’에서 1위를 기록한 것은 ‘아리랑’이...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "아이돌서 아티스트로…'아리랑'에 스민 BTS 7人의 치열한 성장통 고난의 고개 넘는 '아리랑'…'BTS 2.0'서 K팝 고정관념 탈피 방탄소년단의 5집은 발매 직후에는 '아리랑'이란 앨범명이나 컴백쇼 무대였던 광화문 광장 등에서 드러난 한국적 요소가 스포트라이트를 받았다. 하지만...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "외국인": [{"text": "BTS 컴백 주말, 광화문 카드사용 0.5%↓…외국인 결제는 74%↑ 반면 BTS 컴백 주말 3일간 외국인 소비는 급증했다. 이 기간 외국인 카드승인액은 약 660만원으로 74.3% 늘었다. 공연 당일은 120만원으로 1년 전보다 30.2% 줄었으나, 공연 전날(380만원)과 다음 날(160만원) 각각 141....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 컴백에도 '광화문 소비' 제자리…외국인·MZ만 웃었다 그룹 방탄소년단(BTS) 컴백 공연이 열린 주말, 서울 광화문 일대 소비는 기대만큼 늘지 않은 것으로 나타났다. 다만 외국인과 2030세대를 중심으로 소비 구조가 재편되며, 특정 업종과 계층에 한정된 '선별적 소비...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 특수 기대했는데…“광화문은 구경만” 카드 사용 ‘뚝’ 줄어든 이... 방탄소년단(BTS) 컴백 공연이 열린 주말, 서울 광화문 일대 카드 소비가 예상과 다른 흐름을 보였다. 전체 사용액은 사실상 제자리걸음에 머문 반면 외국인과 2030 세대를 중심으로 소비 구조만 뚜렷하게 재편된...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 공연 당일, 카드 소비 0.5% 줄었다 BTS 컴백 주말의 3일간 외국인 카드승인액은 약 660만원으로 74.3% 늘었다. 공연 당일은 120만원으로 1년 전보다 30.2% 줄었으나 공연 전날(380만원)과 다음날(160만원) 각각 141.3%, 198.7% 증가했다. 공연 당일 소비가...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS·지디 굿즈 열풍…신세계免 'K-WAVE존' 3월 매출 120%↑ 이곳 K-WAVE존에서는 방탄소년단(BTS), 블랙핑크, 빅뱅, 지드래곤(G-Dragon), NCT, 에이티즈, 베이비몬스터... 지난 13~19일에는 BTS 콘서트를 앞두고 관련 굿즈 매출이 전주 동기 대비 약 430%(5배) 급증했다. 외국인 구매 고객...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 컴백 주말, 광화문 카드 사용 0.5%↓…외국인 결제는 74% 뛰어 연령별로 볼 때 BTS 컴백 주말에 젊은 층의 소비가 늘었습니다. 20대(2천820만 원)와 30대(9천970만 원)의 카드 승인액이 12.8%, 3.1%씩 증가했습니다. 40대(8천950만 원)도 0.64% 소폭 늘었습니다. 반면 50대(6천810만 원)와...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "숫자로 입증된 글로벌 '아미'의 힘...BTS 공연 전후 외국인 카드 사용액... 한편 BTS 컴백 공연 이후에 서울 명동을 비롯한 인기 관광지에는 외국인들이 더욱 몰리고 있다. 관련 업계에 따르면, BTS 컴백 공연 전후로 무신사 명동 매장의 외국인 거래액이 전년 대비 40% 이상 증가하고...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 컴백주말, 광화문 카드사용 0.5%감소…외국인 결제는 74% 뛰어 연령별로 볼 때 BTS 컴백 주말에 젊은 층의 소비가 늘었습니다. 20대(2천820만원)와 30대(9천970만원)의 카드승인액이 12.8%, 3.1%씩 증가했습니다. 40대(8천950만원)도 0.64% 소폭 늘었습니다. 반면 50대(6천810만원)와...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "광화문": [{"text": "한류, 이젠 ‘글로벌 라이프스타일’ 중심으로 우뚝!…부정적 시각도 여... 한류 핵심 3대장 ‘음식·드라마·음악’ 1인당 월평균 소비 14.7시간·지출 16.6달러 부정적 영향으로 상업성·외부 요인 꼽혀 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 무료 복귀 공연 ‘BTS 컴백 라이브...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS '아리랑', 英·美 메인 앨범 차트 1위 동시 석권 방탄소년단(BTS)빅히트 뮤직·넷플릭스 제공. 재판매 및 DB 금지) 그룹 방탄소년단(BTS)이 정규 5집... 방탄소년단은 '아리랑' 발표 다음날인 지난 21일 서울 광화문광장에서 컴백 무대를 가진 뒤, 미국으로 향해...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "한류, 음식·뷰티부터 캐릭터·공연까지 세계를 뒤흔든 방탄소년단(BTS) 광화문광장 공연 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 정규 5집 ‘아리랑’(ARIRANG) 발매를 기념해 무료 공연 ‘BTS 컴백 라이브: 아리랑’(BTS THE COMEBACK LIVE｜ARIRANG)을...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 컴백 주말, 광화문 카드사용 0.5%↓…외국인 결제는 74%↑ 반면 BTS 컴백 주말 3일간 외국인 소비는 급증했다. 이 기간 외국인 카드승인액은 약 660만원으로 74.3% 늘었다. 공연 당일은 120만원으로 1년 전보다 30.2% 줄었으나, 공연 전날(380만원)과 다음 날(160만원) 각각 141....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 뷔 “아버지는 안되고 난 된 케이스, 연예인 꿈 대신 이뤘다” 한편 방탄소년단은 지난 20일 정규 5집 ‘아리랑’(ARIRANG)으로 컴백했으며 21일 서울 광화문 일대에서 ‘BTS 컴백 라이브: ARIRANG’을 열었다. ‘아리랑’은 지난 28일 영국 오피셜 앨범 차트 ‘톱 100’ 정상을 밟은 데 이어...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 뷔 “아버지는 안되고 나는 됐다…연예인 꿈 대신 이뤄” 지난 20일 정규 5집 ‘아리랑’을 발표하며 약 3년 9개월 만에 완전체로 컴백했다. 이튿날 서울 광화문 광장에서 열린 컴백 공연 ‘BTS 컴백 라이브: 아리랑’은 하루 동안 전 세계 약 1840만 명이 시청한 것으로 알려졌다.", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이·넷플, 'K-수혈'로 이용자 수 급증 지난 21일 서울 광화문 일대에서 진행된 'BTS 컴백 라이브: 아리랑(ARIRANG)'이 넷플릭스 단독으로 생중계된 영향이다. 공연이 열린 지난 21일 넷플릭스의 국내 일간활성이용자수(DAU)는 약 578만명으로 전날(약 369만명)...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 뷔 &quot;아버지는 실패, 나는 성공&quot;…아버지 대신 꿈 이뤘다 방탄소년단은 지난 20일 3년 9개월 만에 5집 ‘아리랑’을 발표하며 완전체 컴백했다. 서울 광화문 광장에서 컴백 기념 공연 ‘BTS 컴백 라이브: 아리랑’은 당일 하루 동안 전 세계 1840만명이 시청한 것으로 알려졌다.", "platform": "네이버 뉴스", "date": "2026-03-30"}], "삼성전자": [{"text": "[재계 투데이] 삼성전자, 방탄소년단과 글로벌 파트너십 발표 外 ◆삼성전자, 방탄소년단과 글로벌 파트너십 발표 삼성전자가 27일 하이브(HYBE)와 글로벌 파트너십을 발표하고 전 세계에서 펼쳐지는 방탄소년단의 컴백 콘서트인 BTS WORLD TOUR 아리랑(ARIRANG)에서 협업한다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "삼성전자, 갤럭시 S26 울트라로 BTS 월드투어 '아리랑' 실황 전달 삼성전자는 하이브(HYBE)와 글로벌 파트너십을 맺고 방탄소년단(BTS)의 컴백 공연인 BTS 월드 투어 '아리랑'에서 협업한다고 30일 밝혔다. 관객들이 쉽게 촬영하기 어려운 대규모 콘서트 현장의 다양한 순간과 분위기를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "'갤럭시S26 울트라'로 BTS 월드투어 '아리랑' 중계 삼성전자가 그룹 방탄소년단의 컴백콘서트 BTS 월드투어 '아리랑'을 갤럭시S26 울트라로 촬영해 팬들에게 공유한다. 삼성전자는 지난 27일 하이브와 글로벌 파트너십을 발표하고, 다음달 고양을 시작으로 6월 부산, 7월...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "삼성전자, 하이브와 BTS 월드투어 협업…갤럭시 체험 연계 BTS WORLD TOUR 'ARIRANG'의 첫 개최지인 한국에서는 이달 20일부터 다음달 19일까지 'BTS THE CITY ARIRANG SEOUL'이 진행된다. 이 프로젝트는 방탄소년단의 컴백에 맞춰 서울 곳곳에서 다양한 이벤트를 운영하는 방식으로...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "삼성전자, BTS 월드투어 ‘아리랑’ 협업… 갤럭시S26 울트라로 공연 즐... 한국에서는 3월 20일부터 다음 달 19일까지 BTS 더시티 아리랑 서울이 열린다. 하이브가 방탄소년단 컴백과 맞물려 서울의 곳곳에서 다양한 즐길 거리와 이벤트를 열어 ‘도시형 플레이 파크’로 삼성전자도 참여해...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "[산업 뉴스브리핑] &quot;집에서 키오스크 주문 연습&quot;… LG전자, 시니어 맞춤... 삼성전자는 하이브(HYBE)와 글로벌 파트너십을 맺고 전 세계에서 펼쳐지는 방탄소년단의 컴백 콘서트 'BTS WORLD TOUR ARIRANG(아리랑)'에서 협업한다. 현대차그룹은 국가적인 에너지 위기 극복을 위해 전 계열사 차원의...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "삼성전자, 방탄소년단 월드투어 '아리랑'과 글로벌 파트너십 발표 컨슈머타임스=곽민구 기자 | 삼성전자가 지난 27일 하이브(HYBE)와 글로벌 파트너십을 발표하고, 전 세계에서 펼쳐지는 방탄소년단의 컴백 콘서트인 BTS WORLD TOUR 'ARIRANG(아리랑)'에서 협업한다. 삼성전자는 이번...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "삼성전자, 올림픽 이어 BTS 월드 투어 ‘ARIRANG’ 숨은 현장까지 공개 사진 | 빅히트 뮤직 [스포츠서울 | 표권향 기자] 삼성전자가 전 세계에서 펼쳐지는 방탄소년단(BTS)의 컴백 월드 투어 콘서트 ‘ARIRANG’의 감동을 생생하게 전달한다. 삼성전자는 BTS의 소속사 하이브(HYBE)와...", "platform": "네이버 뉴스", "date": "2026-03-29"}], "BTS": [{"text": "한류, 이젠 ‘글로벌 라이프스타일’ 중심으로 우뚝!…부정적 시각도 여... 한류 핵심 3대장 ‘음식·드라마·음악’ 1인당 월평균 소비 14.7시간·지출 16.6달러 부정적 영향으로 상업성·외부 요인 꼽혀 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 무료 복귀 공연 ‘BTS 컴백 라이브...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“영어 하는 목소리도 잘생겼다” BTS 뷔, 영어 공부 삼매경 한편 뷔는 최근 방탄소년단 완전체로 컴백해 글로벌한 관심을 얻고 있다. 미국 음악 전문 매체 빌보드에 따르면 방탄소년단의 정규 5집 ‘아리랑’(ARIRANG)은 메인 앨범차트 ‘빌보드 200’(4월 4일 자) 1위를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단(BTS), 3월 4주차 한터 주간차트 2관왕..독보적 인기 입증 한편, 방탄소년단(BTS / RM, 진, 슈가, 제이홉, 지민, 뷔, 정국)은 지난 20일 정규 5집 ‘ARIRANG(아리랑)’을 발매하며 3년 9개월 만에 완전체로 컴백했다. 소속사...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "2025개 폐파이프로 되살아난 신라의 종소리, APEC 이후 경주의 새로운 야... 29’ 속, 성덕대왕신종 맥놀이 현상 한원석 작가 ‘환영’ 작품과 ‘예술적 공명’ 전 세계적인 컴백 열풍을 일으키고 있는 BTS(방탄소년단)의 정규 5집 수록곡 ‘No. 29’가 화제인 가운데, 경주 보문관광단지에 설치된...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 넷플릭스 다큐 엔딩 'SWIM'스튜디오 영상 별도 공개하자 글로벌 팬덤... 넷플릭스가 BTS 다큐멘터리 《BTS: 더 리턴》의 피날레를 장식한 'SWIM' 스튜디오 라이브 영상을 별도... &quot;이런 곡으로 컴백한다고? 멋지지 않겠어?&quot;라며 분위기를 이끌었고, RM도 &quot;이제 우리도 어른스러운 분위기를 낼...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[재계 투데이] 삼성전자, 방탄소년단과 글로벌 파트너십 발표 外 ◆삼성전자, 방탄소년단과 글로벌 파트너십 발표 삼성전자가 27일 하이브(HYBE)와 글로벌 파트너십을 발표하고 전 세계에서 펼쳐지는 방탄소년단의 컴백 콘서트인 BTS WORLD TOUR 아리랑(ARIRANG)에서 협업한다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“수사 다 했는데 멈춰 있나”···방시혁 ‘부정거래’ 송치 지연 배경... BTS 컴백과 수사 지휘 라인 인사 등이 수사 일정에 영향을 미쳤다는 분석이다. 지난 1월29일 법무부가 실시한 검찰 인사에서 방 의장 수사를 담당하던 최상훈 서울남부지검 금융·증권범죄합동수사부 부부장검사는...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "삼성전자, 갤럭시 S26 울트라로 BTS 월드투어 '아리랑' 실황 전달 삼성전자는 하이브(HYBE)와 글로벌 파트너십을 맺고 방탄소년단(BTS)의 컴백 공연인 BTS 월드 투어 '아리랑'에서 협업한다고 30일 밝혔다. 관객들이 쉽게 촬영하기 어려운 대규모 콘서트 현장의 다양한 순간과 분위기를...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "넷플릭스 생중계": [{"text": "기대가 너무 컸나… 'BTS 컴백 라이브:아리랑'[별의별 리뷰] &lt;편집자 주&gt; ‘BTS 컴백 라이브: 아리랑’ 포스터(사진=넷플릭스) 넷플릭스 생중계 ‘BTS 컴백 라이브:아리랑’ ★☆ ‘가요톱10’만도 못한 카메라 무빙, 따로 노는 자막. 해미시 해밀턴 감독의 이름값이 아깝다.(윤기백...", "platform": "네이버 뉴스", "date": "2026-03-26"}, {"text": "넷플릭스는 MLB, 쿠팡플레이는 A매치...OTT, 스포츠 생중계 키운다 넷플릭스는 지난 21일 'BTS 컴백 라이브: 아리랑' 생중계를 통해 라이브 역량을 입증했다. 끊김없는 라이브를 통해 생생한 공연 현장을 전하며 전세계 약 1840만명이 넷플릭스 생중계를 관람했다. 북중미 월드컵 앞두고......", "platform": "네이버 뉴스", "date": "2026-03-25"}, {"text": "&quot;BTS '아리랑' 1840만 몰렸다&quot;...넷플릭스, '라이브' 역량 입증 'BTS 컴백 라이브: 아리랑' 무대 현장 / 사진=넷플릭스 제공 넷플릭스에서 생중계된 'BTS 컴백 라이브: 아리랑'에 대규모 해외 이용자가 몰리며 국내 콘텐츠 영향력과 넷플릭스 생중계 경쟁력이 입증됐다. 25일 넷플릭스는...", "platform": "네이버 뉴스", "date": "2026-03-25"}, {"text": "넷플릭스 생중계 ‘BTS 컴백 라이브: ARIRANG’, 전 세계 1840만 시청 25일 넷플릭스에 따르면 지난 21일 넷플릭스가 한국에서 최초로 생중계한 ‘BTS 컴백 라이브: ARIRANG’은 라이브 당일 하루 동안 전 세계 1840만 명의 시청자가 함께 했다. 80개 국가에서 주간 TOP10에 진입하고 24개...", "platform": "네이버 뉴스", "date": "2026-03-25"}, {"text": "[퇴근길 7분 뉴스] 환율1517원·LG전자·에어드롭·안전공업 ◇BTS공연 넷플릭스 77개국 1위…하이브 주가는 15% 급락 그룹 방탄소년단(BTS)의 광화문 컴백 공연 'BTS 컴백 라이브: 아리랑'이 넷플릭스 생중계 이후 한국·미국·일본·영국 등 77개국에서 영화 부문 1위에 올랐다. 온라인...", "platform": "네이버 뉴스", "date": "2026-03-23"}, {"text": "[신준봉의 뉴스터치] BTS의 컴백 넷플릭스 생중계 등 전례 없는 분위기에 각성된 BTS 입문자에게는 14곡, 41분짜리 새 앨범 ‘ARIRANG’의 중간쯤에 박힌 ‘No. 29’가 신기할 수밖에 없다. 맨 처음 한 번 울리는 성덕대왕신종(에밀레종) 종소리가 유일한...", "platform": "네이버 뉴스", "date": "2026-03-25"}, {"text": "[뉴컬현장] 광화문서 연 'BTS 2.0' 독립문…방탄소년단, 45개월 기다린 ... 넷플릭스 생중계를 더한 이날 공연은 새 앨범의 주요무대와 함께, 방탄소년단 제 2막을 넘어 'BTS 2.0'의 시기를 본격 맞이하는 멤버들의 토크로 펼쳐졌다. ◇ 개선문이자 독립문이 된 광화문…'BTS 2.0'의 화려한 서막...", "platform": "네이버 뉴스", "date": "2026-03-21"}], "경제효과": [{"text": "[오늘의 딜 PICK] [영상] BTS컴백, 광화문 뒤흔들어…경제효과 vs 공익성... 무려 4년 만에 돌아온 BTS 완전체, 다들 무대 보셨나요?? 이번 복귀 무대 '아리랑'은 넷플릭스로 전 세계... 먼저, 첫날 400만 장을 판 BTS의 기록 경신이 어디까지 갈지 지켜봐야겠고요. 또 이번 공익성 논란을 계기로 민관...", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "[칼럼] BTS노믹스의 역설 광화문은 원화를 팔지 못했다 BTS 컴백에 맞춰 3월 외국인 입국자는 전년 대비 32.7% 증가했고, 10대 외국인 입국자는 40% 늘었다. 한국문화관광연구원의 산업연관 분석기법을 적용한 결과 이번 공연 1회만으로 경제효과는 최대 1조4503억원에 달했다....", "platform": "네이버 뉴스", "date": "2026-03-29"}, {"text": "[BTS 노믹스 2.0] 전 세계 달군 BTS 공연, 경제 온기 퍼질까 BTS 컴백 공연…막대한 경제효과 이어질지 주목 한국 찾는 외국인 늘고 K-콘텐츠 관심 증가 기대 3년 9개월만에 완전체로 돌아온 방탄소년단(BTS)이 서울 광화문을 뜨겁게 달궜다. BTS는 전 세계에 대한민국 브랜드를...", "platform": "네이버 뉴스", "date": "2026-03-25"}, {"text": "BTS 공연 경제효과…K뷰티·패션·외식 매출 '쑥'·호텔 '만실 행진' 광화문 일대 편의점 매출도 급증…주최 측 최대 10만여명 인파 추산  그룹 방탄소년단(BTS)의 '완전체... 22일 연합뉴스에 따르면 LF는 지난 20∼21일 명동 헤지스 플래그십 스토어 '스페이스H 서울'의 매출이 1년 전...", "platform": "네이버 뉴스", "date": "2026-03-22"}, {"text": "[뉴스+]BTS 특수? 그들만의 행사?…전망 못 미친 경제효과, 도심 공연 한... /사진=연합뉴스 지난 21일 서울 도심에서 펼쳐진 방탄소년단(BTS)의 대규모 공연이 막을 내렸지만, 당초 기대했던 '조 단위' 경제 파급효과는 미풍에 그쳤다는 분석이 나오고 있다. 수조원대 경제 활성화를 공언했던 장밋빛...", "platform": "네이버 뉴스", "date": "2026-03-22"}, {"text": "영월 동네식당이 전국구 맛집됐다…매출 증가율 '무려' (사진=연합뉴스)]지난달 영월을 찾은 관광객은 약 30만명으로 1년전보다 5배 가까이 급증했습니다. 단종의... 방탄소년단(BTS)의 광화문 컴백공연으로 글로벌 팬들이 몰려 오면서 수조원대 경제효과가 기대되고 있는...", "platform": "네이버 뉴스", "date": "2026-03-22"}, {"text": "BTS 보랏빛으로 물든 광화문…2600억 경제효과 추산 사진=연합뉴스 방탄소년단(BTS)의 컴백 공연이 서울 광화문 일대에 대규모 인파를 끌어모으며 유통·관광 산업 전반에 소비 활력을 불어넣고 있다. 공연 관람을 넘어 쇼핑·외식·숙박으로 이어지는 'K 컬처 연쇄 소비'가...", "platform": "네이버 뉴스", "date": "2026-03-21"}, {"text": "&quot;이 정도였어?&quot; 공연 한 번에 경제효과 대박…BTS노믹스 2.0 BTS 컴백에 외신도 관심 집중…'슈퍼팬 경제' 새 이정표 될까 BTS의 컴백에 외신의 이목이 집중됐다. 외신은... (WSJ)은 BTS가 보여준 K팝 산업의 비즈니스 모델에 주목했다. 기존 음악 산업이 음원과 앨범 판매...", "platform": "네이버 뉴스", "date": "2026-03-23"}]};
+const DATALAB_TREND   = [{"period": "2026-01-01", "ratio": 3.07}, {"period": "2026-01-02", "ratio": 3.43}, {"period": "2026-01-03", "ratio": 1.66}, {"period": "2026-01-04", "ratio": 1.47}, {"period": "2026-01-05", "ratio": 3.01}, {"period": "2026-01-06", "ratio": 2.79}, {"period": "2026-01-07", "ratio": 3.28}, {"period": "2026-01-08", "ratio": 2.48}, {"period": "2026-01-09", "ratio": 2.09}, {"period": "2026-01-10", "ratio": 1.68}, {"period": "2026-01-11", "ratio": 1.62}, {"period": "2026-01-12", "ratio": 2.66}, {"period": "2026-01-13", "ratio": 3.37}, {"period": "2026-01-14", "ratio": 8.66}, {"period": "2026-01-15", "ratio": 7.28}, {"period": "2026-01-16", "ratio": 6.06}, {"period": "2026-01-17", "ratio": 4.01}, {"period": "2026-01-18", "ratio": 7.71}, {"period": "2026-01-19", "ratio": 6.16}, {"period": "2026-01-20", "ratio": 5.0}, {"period": "2026-01-21", "ratio": 2.17}, {"period": "2026-01-22", "ratio": 5.81}, {"period": "2026-01-23", "ratio": 6.96}, {"period": "2026-01-24", "ratio": 4.62}, {"period": "2026-01-25", "ratio": 3.66}, {"period": "2026-01-26", "ratio": 4.21}, {"period": "2026-01-27", "ratio": 4.24}, {"period": "2026-01-28", "ratio": 4.58}, {"period": "2026-01-29", "ratio": 3.41}, {"period": "2026-01-30", "ratio": 2.99}, {"period": "2026-01-31", "ratio": 2.2}, {"period": "2026-02-01", "ratio": 2.29}, {"period": "2026-02-02", "ratio": 2.61}, {"period": "2026-02-03", "ratio": 4.98}, {"period": "2026-02-04", "ratio": 8.46}, {"period": "2026-02-05", "ratio": 6.86}, {"period": "2026-02-06", "ratio": 5.66}, {"period": "2026-02-07", "ratio": 5.24}, {"period": "2026-02-08", "ratio": 4.62}, {"period": "2026-02-09", "ratio": 6.11}, {"period": "2026-02-10", "ratio": 5.78}, {"period": "2026-02-11", "ratio": 4.07}, {"period": "2026-02-12", "ratio": 2.4}, {"period": "2026-02-13", "ratio": 3.13}, {"period": "2026-02-14", "ratio": 2.03}, {"period": "2026-02-15", "ratio": 1.85}, {"period": "2026-02-16", "ratio": 2.09}, {"period": "2026-02-17", "ratio": 1.86}, {"period": "2026-02-18", "ratio": 2.06}, {"period": "2026-02-19", "ratio": 2.95}, {"period": "2026-02-20", "ratio": 2.89}, {"period": "2026-02-21", "ratio": 1.85}, {"period": "2026-02-22", "ratio": 1.81}, {"period": "2026-02-23", "ratio": 3.89}, {"period": "2026-02-24", "ratio": 2.69}, {"period": "2026-02-25", "ratio": 2.7}, {"period": "2026-02-26", "ratio": 2.76}, {"period": "2026-02-27", "ratio": 2.71}, {"period": "2026-02-28", "ratio": 2.24}, {"period": "2026-03-01", "ratio": 1.81}, {"period": "2026-03-02", "ratio": 1.95}, {"period": "2026-03-03", "ratio": 3.21}, {"period": "2026-03-04", "ratio": 3.04}, {"period": "2026-03-05", "ratio": 3.98}, {"period": "2026-03-06", "ratio": 4.4}, {"period": "2026-03-07", "ratio": 3.6}, {"period": "2026-03-08", "ratio": 3.2}, {"period": "2026-03-09", "ratio": 4.22}, {"period": "2026-03-10", "ratio": 3.98}, {"period": "2026-03-11", "ratio": 4.76}, {"period": "2026-03-12", "ratio": 4.55}, {"period": "2026-03-13", "ratio": 6.12}, {"period": "2026-03-14", "ratio": 5.16}, {"period": "2026-03-15", "ratio": 7.22}, {"period": "2026-03-16", "ratio": 9.96}, {"period": "2026-03-17", "ratio": 10.84}, {"period": "2026-03-18", "ratio": 15.18}, {"period": "2026-03-19", "ratio": 25.68}, {"period": "2026-03-20", "ratio": 33.88}, {"period": "2026-03-21", "ratio": 50.04}, {"period": "2026-03-22", "ratio": 9.61}, {"period": "2026-03-23", "ratio": 3.54}, {"period": "2026-03-24", "ratio": 2.27}, {"period": "2026-03-25", "ratio": 1.49}, {"period": "2026-03-26", "ratio": 1.04}, {"period": "2026-03-27", "ratio": 0.71}, {"period": "2026-03-28", "ratio": 0.73}, {"period": "2026-03-29", "ratio": 0.62}];
+const EMOTION_TEXTS   = {"독보적 인기": [{"text": "방탄소년단(BTS), 3월 4주차 한터 주간차트 2관왕..독보적 인기 입증 한편, 방탄소년단(BTS / RM, 진, 슈가, 제이홉, 지민, 뷔, 정국)은 지난 20일 정규 5집 ‘ARIRANG(아리랑)’을 발매하며 3년 9개월 만에 완전체로 컴백했다. 소속사...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "방탄소년단(BTS), 3월 4주차 한터 주간차트 2관왕..독보적 인기 입증 브레이크뉴스 박동제 기자= 그룹 방탄소년단(BTS)이 한터차트 3월 4주 주간차트 2관왕의 영예를 안았다. 세계 유일 실시간 음악차트 한터차트는 30일 보도자료를 통해...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}], "역대 최고 기록": [{"text": "BTS, 신보 '아리랑'으로 애플 뮤직(Apple Music)서 역대 최고 기록 세웠다 방탄소년단(BTS). 애플 뮤직(Apple Music) 그룹 방탄소년단(BTS)의 신보 '아리랑'(ARIRANG)이 발매와 동시에... 또 컴백 당일 7시간 동안 진행된 'ARMY Radio' 특별 방송을 통해 데뷔 초창기부터 현재까지 그룹의 여정을...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "☆10분만에 밀리언셀러<br>☆아이튠즈 115개국 1위<br>☆애플뮤직 127개국 1위 역대 최고 기록<br>☆스포티파이 글로벌 차트 전곡14곡 올킬<br>☆첫날에만 398만장 판매<br>☆SWIM MV 70개국 트렌딩<br>☆1위 넷플릭스 77개국 글로벌 1위<br>♤컴백이후 스포티파이 글로벌, 애플 글로벌 탑100  1~14위 싹쓸이. <br>♤전곡 싹", "platform": "YouTube 댓글", "date": "2026-03-30", "sentiment": "positive"}], "빌보드 정상 찍었다": [{"text": "BTS '아리랑' 빌보드 정상 찍었다…통산 7번째 &quot;저희의 지금 공통점이 저희는 저희를 사랑한다는 것과 한국인이라는 것밖에 없는 것 같아요.&quot; 컴백과... [화면제공 빅히트 뮤직 넷플릭스 위버스] [영상편집 이채린] [그래픽 남진희] #BTS #빌보드 #방탄소년단...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "BTS '아리랑' 빌보드 정상 찍었다…통산 7번째 고양을 시작으로 7년 만에 대규모 월드투어를 통해 팬덤 '아미'와 만납니다. 연합뉴스TV 이화영입니다. [화면제공 빅히트 뮤직 넷플릭스 위버스] [영상편집 이채린] [그래픽 남진희] #BTS #빌보드 #방탄소년단 #아리랑", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}], "신기록 제조": [{"text": "‘컴백’ 동시에 신기록 제조 나선 BTS… ‘아리랑’ ‘빌보드 200’ 7번... 3년 9개월 만에 완전체 컴백을 한 그룹 방탄소년단(BTS)이 정규 5집 ‘아리랑’(ARIRANG)으로 영국에 이어 미국 앨범 차트 정상을 차지했다. 방탄소년단이 ‘빌보드 200’에서 1위를 기록한 것은 ‘아리랑’이...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}], "대기록": [{"text": "방탄소년단, 美 '빌보드 200' 1위 직행…통산 7번째 정상 '대기록' 방탄소년단(BTS)이 통산 일곱 번째 '빌보드 200' 정상 기록을 달성하며, 글로벌 팝 아이콘으로서의 압도적... 광화문 대규모 컴백 라이브부터 미국 간판 토크쇼 출격까지 이어지는 완전체 컴백 프로모션과 함께 전한...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "방탄소년단, 美 '빌보드 200' 1위 직행…통산 7번째 정상 '대기록' 한편 방탄소년단은 지난 27일 일곱 멤버 각자의 음악적 지향점을 바탕으로 편곡한 리믹스 앨범 'KEEP SWIMMING(킵 스위밍)' 발매와 함께, 오는 4월 고양공연으로 시작될 월드투어 행보를 준비하고 있다. 뉴스컬처...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "방탄소년단 'Life Goes On', 또 하나의 대기록 10억 스트리밍 돌파 방탄소년단이 또 하나의 대기록을 추가했다. 지난 2020년 11월 발매된 방탄소년단 미니 7집 'BE'의... 국내 주요 음원 사이트의 22일 자 일간 차트 정상을 휩쓸며 강력한 존재감을 각인시켰다. ▮ CBC뉴스ㅣCBCNEWS", "platform": "네이버 뉴스", "date": "2026-03-24", "sentiment": "positive"}, {"text": "핫백도 1위 예측떴음 진짜 자랑스럽다 빌보드 규정 또 바꼈는데 미국아미들이 그거 다 뚫고 1위 만든거 진짜 대단함 <br>지금 전세계 음싸 다 방탄이 1위하고있음 대기록 세우고 있어요 <br>방탄 예쁘게 봐주세요 <br>해외 클럽에서도 아리랑 나오고 팬들이 따라부르고 세종대왕님 검색어도 600프로 이상 증가했데요", "platform": "YouTube 댓글", "date": "2026-03-29", "sentiment": "positive"}], "또 역사 썼다": [{"text": "BTS '아리랑', 美·英 동시 1위…또 역사 썼다 지난달 22일 서울 종로구 세종문화회관 계단에서 일본인 관광객들이 내달 3년 9개월 만에 '완전체'로 돌아오는 그룹 방탄소년단(BTS)의 컴백을 알리는 홍보물을 배경으로 기념사진을 촬영하고 있다. 사진= 연합뉴스....", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "BTS '아리랑', 美·英 동시 1위…또 역사 썼다 사진= 연합뉴스. 글로벌 그룹 방탄소년단이 정규 5집 '아리랑(ARIRANG)'으로 미국과 영국을 동시에 제패하며 또 한 번 기록을 새로 썼다. K팝을 넘어 세계 음악 시장에서의 영향력을 다시 한번 입증했다는 평가다....", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}], "압도적": [{"text": "방탄소년단, 美 '빌보드 200' 1위 직행…통산 7번째 정상 '대기록' 방탄소년단(BTS)이 통산 일곱 번째 '빌보드 200' 정상 기록을 달성하며, 글로벌 팝 아이콘으로서의 압도적... 광화문 대규모 컴백 라이브부터 미국 간판 토크쇼 출격까지 이어지는 완전체 컴백 프로모션과 함께 전한...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "방탄소년단, 출연 없이 '뮤직뱅크' '인기가요' 1위…압도적 음반 점수 방탄소년단은 20일 '아리랑'을 발매한 뒤 21일 서울 광화문광장에서 컴백 공연을 열었다. 지난 27일에는 넷플릭스 다큐 'BTS: 더 리턴'으로 '아리랑' 제작 과정을 공개했다. 음악방송 출연 없이 압도적인 음반...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "positive"}, {"text": "방탄소년단, 3년 9개월 만 컴백에도 압도적…초동 417만장 신기록 사진 | 빅히트 뮤직 방탄소년단이 약 3년 9개월 만에 컴백하며 자체 초동 판매량 신기록을 세웠다. 정규... 한편 방탄소년단은 뉴욕 이벤트와 서울 ‘BTS 더 시티 아리랑’ 프로젝트 등으로 전 세계 팬들과 활발히...", "platform": "네이버 뉴스", "date": "2026-03-27", "sentiment": "positive"}, {"text": "BTS 새 앨범 초동 417만 장 기록…올해 최다 판매량 그룹 방탄소년단(BTS)의 정규 5집 ‘아리랑’(ARIRANG) 음반 초동 판매량이 416만 9464장(한터차트 기준)으로... 방탄소년단은 컴백 이후 각종 글로벌 음악 플랫폼에서도 압도적인 기세를 과시 중이다. 애플뮤직에서는...", "platform": "네이버 뉴스", "date": "2026-03-27", "sentiment": "positive"}, {"text": "돌아오자마자 1위…BTS, '아리랑'으로 던진 질문 성공하며 '완전체 BTS'의 압도적인 영향력을 다시 한 번 입증했다. 그러나 이번 컴백의 초점을 단순히 '건재함 입증' '음원 흥행'에만 맞추긴 어렵다. '아리랑'이라는 상징적 의미의 앨범과 그 안에 담긴 음악들이 이들의...", "platform": "네이버 뉴스", "date": "2026-03-27", "sentiment": "positive"}, {"text": "BTS, 빌보드 앨범 차트 1위 확정적…압도적 수치 그룹 방탄소년단(BTS)이 다섯 번째 정규 앨범 '아리랑(ARIRANG)'을 통해 전 세계 음악 시장의 최정상을... 특히 지난 21일 서울 광화문 광장에서 개최된 컴백 공연 이후 파급력이 극대화됐다. 공연 직후 신보 스트리밍은...", "platform": "네이버 뉴스", "date": "2026-03-26", "sentiment": "positive"}], "우려": [{"text": "방탄소년단, ‘아리랑’ 빌보드 1위로 우려 지웠다 지난 21일 광화문 광장에서 진행된 ‘BTS 컴백 라이브: ARIRANG’에 경찰 추산 23만~26만명이 모일 거로 예측했으나, 실상 공연이 진행되자 실제 인파는 절반도 못 미치게 집계됐다. 서울시 실시간 인파 데이터에...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "negative"}, {"text": "'K-곰탕 명인' 옥동식… &quot;삶의 역경도 우려낸 곰탕 같아&quot; 옥동식은 최근 BTS 뉴욕 컴백의 뒤풀이 장소로 화제가 된 ‘옥동식’의 대표 메뉴 ‘돼지곰탕’의 탄생 비화부터 터닝포인트가 된 ‘흑백요리사’ 도전 비하인드까지 쏟아내며 시청자들의 뜨거운 반응을 끌어냈다. '옥동식...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "negative"}, {"text": "‘국뽕 우려’ BTS 반대에도…방시혁 민요 ‘아리랑’ 고집에 아미들 뿔... 27일 넷플릭스에서 방탄소년단의 컴백 비하인드를 담은 약 90분 분량의 다큐멘터리 ‘BTS: 더 리턴’을 공개했다. 다큐에서는 앨범 작업 과정에서 멤버들이 ‘BTS 2.0’이라는 새로운 방향성을 두고 고민하는 모습이...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "negative"}, {"text": "BTS 완전체 귀환에도 하이브 주가는 '털썩'… 무슨 이슈 있나? 신한투자증권은 최근 보고서를 통해 BTS 컴백 이후 나타난 하이브의 주가 급락 현상을 분석하며 과도한 시장 반응에 우려를 표했다. 지난 20일 오후 1시 BTS가 완전체 신보를 발매했으나 주가는 전일 대비 3.0% 하락하며...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "negative"}, {"text": "“역경도 맛있게 우려낸 사람” 강호동, 옥동식 셰프와 맑고 깊은 ‘인... ‘강호동네서점’은 마음 여린 INFP 책방 사장님 ‘호크라테스’(강호동 분)가 손님들과 진솔한 대화를 나누는 토크쇼로, 이번 회차에서는 최근 BTS의 뉴욕 컴백 뒤풀이 장소로 화제가 된 ‘옥동식’의 대표 메뉴 탄생...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "negative"}, {"text": "BTS 컴백 효과? 엔터주 급락 속 &quot;과도한 우려&quot;···재평가 가능성 주목 지난달 BTS 멤버 전역 이후 기대감으로 40만원선을 돌파했지만, 광화문 컴백 공연을 둘러싼 관객 논란이 불거지며 변동성이 커졌다. 특히 지난 23일 관객 규모가 시장 기대에 미치지 못했다는 평가가 확산되자...", "platform": "네이버 뉴스", "date": "2026-03-26", "sentiment": "negative"}], "뜨거운 열기": [{"text": "BTS노믹스 l &quot;우리는 여전히 한국 촌놈입니다&quot; &quot;We are still just country b... 경제·문화적 파급력… &quot;다시 시작되는 보랏빛 경제&quot; BTS의 컴백 효과는 현장의 뜨거운 열기만큼이나 실질적이었다. 광화문 인근 유통업계는 외국인 매출이 최대 216% 급증하는 등 특수를 누렸으며, 전 세계 ", "platform": "네이버 뉴스", "date": "2026-03-27", "sentiment": "positive"}, {"text": "[기자생각] 광화문 채운 BTS 컴백…뜨거운 열기 속 '통제된 광장' 아쉬움 21일 열린 BTS의 컴백 무대는 일반의 생각보다 더 큰 규모로 펼쳐졌고, 마지막은 거진 국가적인 행사로 끝이 났다. 지난 22일 하이브는 보도자료를 내고 &quot;21일 광화문에서 열린 BTS 공연에 보내주신 따뜻한 성원과 배려에...", "platform": "네이버 뉴스", "date": "2026-03-27", "sentiment": "positive"}, {"text": "[기자생각] 광화문 채운 BTS 컴백…뜨거운 열기 속 '통제된 광장' 아쉬움 21일 열린 방탄소년단의 컴백 무대 /넷플릭스 가수가 새 앨범을 내고 무대에 서는 건 아주 흔한 일이지만, 이번 행사는 좀 달랐다. 21일 열린 BTS의 컴백 무대는 일반의 생각보다 더 큰 규모로 펼쳐졌고, 마지막은 거진...", "platform": "네이버 뉴스", "date": "2026-03-27", "sentiment": "positive"}, {"text": "1,500만 돌파로 스크린 평정한 '왕사남'...BTS, 컴백과 동시에 전 세계 싹... 오늘은 방탄소년단의 새 앨범 준비 과정을 담은 다큐멘터리 'BTS: 더 리턴'도 넷플릭스를 통해 전 세계에 공개되며 이 뜨거운 열기를 이어갈 예정입니다. 가요계 소식 하나 더 짚어보겠습니다. 어도어가 뉴진스 전 멤버...", "platform": "네이버 뉴스", "date": "2026-03-27", "sentiment": "positive"}], "글로벌 관심": [{"text": "BTS 효과? ‘세종대왕’ 언급 630% 급등…백범 김구 등 한국사 키워드↑ 방탄소년단(BTS)의 광화문 공연을 계기로 한국 문화와 서울의 상징 공간에 대한 글로벌 관심이 급증한 것으로 나타났다. 25일 빅히트뮤직에 따르면, SNS·온라인 커뮤니티·뉴스·블로그 등에서 사람들이 특정 주제에...", "platform": "네이버 뉴스", "date": "2026-03-25", "sentiment": "positive"}, {"text": "“더 강해졌다”…돌아온 방탄소년단, 넷플릭스 맹폭→글로벌 음원차트... 새 앨범 ‘아리랑’으로 돌아온 그룹 방탄소년단(BTS)이 연일 뜨거운 글로벌 관심을 입증하고 있다. 방탄소년단은 지난 20일 정규 5집 ‘아리랑’을 발표하고 3년 9개월 만에 완전체로 컴백했다. 이후 21일 서울...", "platform": "네이버 뉴스", "date": "2026-03-23", "sentiment": "positive"}], "외국인 결제 급증": [], "흥행": [{"text": "방탄소년단(BTS) ‘아리랑’, 애플뮤직 글로벌 차트 석권..강력한 흥행 ... 한편, 방탄소년단(BTS / RM, 진, 슈가, 제이홉, 지민, 뷔, 정국)은 지난 20일 정규 5집 ‘ARIRANG(아리랑)’을 발매하며 3년 9개월 만에 완전체로 컴백했다. 신보 ‘아리랑’...", "platform": "네이버 뉴스", "date": "2026-03-27", "sentiment": "positive"}, {"text": "돌아오자마자 1위…BTS, '아리랑'으로 던진 질문 성공하며 '완전체 BTS'의 압도적인 영향력을 다시 한 번 입증했다. 그러나 이번 컴백의 초점을 단순히 '건재함 입증' '음원 흥행'에만 맞추긴 어렵다. '아리랑'이라는 상징적 의미의 앨범과 그 안에 담긴 음악들이 이들의...", "platform": "네이버 뉴스", "date": "2026-03-27", "sentiment": "positive"}, {"text": "포카 교환 막고 몸수색까지…팬덤 모르는 현장 통제의 역효과 [D:이슈] 21일 진행된 서울 종로구 광화문 일대에서 진행된 'BTS 컴백 라이브: ARIRANG' 공연 역시 비슷한 문제의식을 남겼다. 공연 자체는 동시 중계된 넷플릭스서 3월 넷째 주 톱 10 시리즈 1위를 차지하는 등 흥행 지표만 놓고 보면...", "platform": "네이버 뉴스", "date": "2026-03-26", "sentiment": "positive"}, {"text": "“BTS 실직 수익 지표 견조…과매도 국면은 비중 확대 기회” 이투데이=김효숙 기자 | 최근 BTS 컴백을 둘러싼 흥행 우려에도 실제 수익 지표는 견조한 흐름을 이어가고 있다는 분석이 나왔다. 단기 주가 조정은 과도한 우려에 따른 것으로, 오히려 매수 기회라는 평가다. 이화정...", "platform": "네이버 뉴스", "date": "2026-03-26", "sentiment": "positive"}, {"text": "BTS 공연, 1840만명 동시시청… 24개국서 흥행 1위 그룹 방탄소년단(BTS·사진)이 지난 21일 서울 종로구 광화문 광장에서 진행한 ‘BTS 컴백 라이브: 아리랑(ARIRANG)’(아리랑)을 전 세계 1840만 명이 동시에 지켜본 것으로 집계됐다. 이 공연을 단독 생중계한...", "platform": "네이버 뉴스", "date": "2026-03-25", "sentiment": "positive"}, {"text": "BTS 다큐 '더 리턴' 글로벌 3위…컴백 신드롬 확산 다큐멘터리, 음반, 공연까지 전방위에서 이어지는 흥행은 방탄소년단이 여전히 글로벌 음악 시장의 중심에 있음을 보여주는 사례로 평가된다. ※CBS노컷뉴스는 여러분의 제보로 함께 세상을 바꿉니다. 각종 비리와...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "positive"}], "부정적 시각": [{"text": "한류, 이젠 ‘글로벌 라이프스타일’ 중심으로 우뚝!…부정적 시각도 여... 한류 핵심 3대장 ‘음식·드라마·음악’ 1인당 월평균 소비 14.7시간·지출 16.6달러 부정적 영향으로 상업성·외부 요인 꼽혀 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 무료 복귀 공연 ‘BTS 컴백 라이브...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "negative"}], "상업성": [{"text": "한류, 이젠 ‘글로벌 라이프스타일’ 중심으로 우뚝!…부정적 시각도 여... 한류 핵심 3대장 ‘음식·드라마·음악’ 1인당 월평균 소비 14.7시간·지출 16.6달러 부정적 영향으로 상업성·외부 요인 꼽혀 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 무료 복귀 공연 ‘BTS 컴백 라이브...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "negative"}], "소비 제자리걸음": [], "카드 사용 감소": [], "갑론을박": [{"text": "공백 지운 ‘아리랑’, ‘BTS 2.0’ 웅장한 첫 걸음이었다 [줌인] 3년 9개월 만에 완전체 컴백한 그룹 방탄소년단(BTS)의 정규 5집 ‘아리랑’을 향한 반응이 뜨겁다. 지난 21일 광화문 광장에서 치러진 컴백 라이브를 둘러싼 갑론을박과 후폭풍이 지나가는 가운데, ‘BTS 2.0’ 첫 걸음인...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "negative"}, {"text": "&quot;BTS 진, 표정관리 실패한 건 처음&quot;…크레딧 홀로 빠지자 갑론을박 이어... 지난 21일 서울 광화문 광장에서 열린 컴백 공연은 당일 전 세계에서 1840만 명이 시청했다. 이들은 다음 달 9일부터 12일까지 경기 고양종합운동장 주경기장에서 단독 콘서트 'BTS WORLD TOUR ARIRANG'을 개최한다.", "platform": "네이버 뉴스", "date": "2026-03-26", "sentiment": "negative"}, {"text": "전지현 시母 &quot;BTS 영어실력 저격 NO, 멤버들이 한 말 재밌어서 올려…덕... 배우 전지현의 시어머니로 알려진 디자이너 이정우가 방탄소년단(BTS) 관련글이 화제를 모으자 설명을... 갑론을박을 불러왔고, 일부에서는 해당 문구를 저격성으로 해석했다. 사진=엑스포츠뉴스DB, '마이웨이' 방송 캡처", "platform": "네이버 뉴스", "date": "2026-03-23", "sentiment": "negative"}], "잘생겼다": [{"text": "“영어 하는 목소리도 잘생겼다” BTS 뷔, 영어 공부 삼매경 한편 뷔는 최근 방탄소년단 완전체로 컴백해 글로벌한 관심을 얻고 있다. 미국 음악 전문 매체 빌보드에 따르면 방탄소년단의 정규 5집 ‘아리랑’(ARIRANG)은 메인 앨범차트 ‘빌보드 200’(4월 4일 자) 1위를...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "BTS 전광판 모습에 “잘생겼다”…외국 억양 섞인 한국말 탄성 온통 방탄소년단(BTS)을 상징하는 보랏빛으로 물든 서울 도심에서 아시아와 유럽, 아메리카 대륙에서 온... 팬들은 전날 발표된 방탄소년단 새 앨범 ‘아리랑’을 나눠 들으며 이야기꽃을 피웠다. 미국에서 온 멜라니에...", "platform": "네이버 뉴스", "date": "2026-03-21", "sentiment": "positive"}], "화제": [{"text": "2025개 폐파이프로 되살아난 신라의 종소리, APEC 이후 경주의 새로운 야... 29’ 속, 성덕대왕신종 맥놀이 현상 한원석 작가 ‘환영’ 작품과 ‘예술적 공명’ 전 세계적인 컴백 열풍을 일으키고 있는 BTS(방탄소년단)의 정규 5집 수록곡 ‘No. 29’가 화제인 가운데, 경주 보문관광단지에 설치된...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "BTS 신곡 'No. 29' 뜨자 경주 보문단지 설치미술 관심 급부상 컴백 열풍을 일으키고 있는 방탄소년단(BTS)의 정규 5집 수록곡 'No. 29'가 화제인 가운데 경주 보문관광단지에 설치된 대형 예술 작품 '환영(環影, Void Circle)'이 성덕대왕신종에 대한 완벽한 '예술적 오마주'를 이루며...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "BTS ‘No.29’가 깨운 신라의 울림…경주 ‘환영’으로 되살아나다 경주보문관광단지 육부촌 앞에 설치된 설치미술작품 '환영'.(사지=경북문화관광공사 제공) 전 세계적인 컴백 열풍을 일으키고 있는 BTS(방탄소년단)의 정규 5집 수록곡 ‘No. 29’가 화제를 모으는 가운데, 경주...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "컴백 열풍 BTS 신곡 ‘No. 29’뜨자 경주 보문단지 설치미술 관심 ‘급부... [경북문화관광공사 제공] 전 세계적인 컴백 열풍을 일으키고 있는 BTS(방탄소년단)의 정규 5집 수록곡 ‘No. 29’가 화제인 가운데 경주 보문관광단지에 설치된 대형 예술 작품 ‘환영(環影, Void Circle)’이...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "[BTS News] '북청사자머리 걔' 방탄소년단 지민, 연일 화제 헤어스타일링... 뷰어스 반경림 기­자 tldkdhktp91@naver.com 방탄소년단 지민(BTS)이 컴백 후 선보인 무대는 물론 헤어스타일까지 연일 화제다.최근 방탄소년단은 미국 뉴욕에서 열린 'Spotify X BTS: SWIMSIDE'(스포티파이 X 비티에스: 스윔사이드)...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "BTS 신곡 ‘No. 29’ 뜨자 경주 보문단지 설치미술 관심 급부상 전 세계적인 컴백 열풍을 일으키고 있는 BTS(방탄소년단)의 정규 5집 수록곡 ‘No. 29’가 화제인 가운데, 경주 보문관광단지에 설치된 대형 예술 작품 ‘환영(環影, Void Circle)’이 관심을 끌고 있다.최근 발매된 BTS의...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "positive"}], "기뻐한": [{"text": "‘세계 1위 미남’ 뷔, 잘생긴 이 배우 때문에 데뷔 못할 뻔? “할머니가... 알고 보니 뷔의 아버지 또한 과거 연예인이 꿈이었다고. 아버지의 꿈을 이루게 된 것에 대해서도 기뻐한 뷔는 최근 3년 9개월 만에 BTS 완전체로 컴백해 국내외를 오가며 활발히 활동 중이다.", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}], "뛰어난 보컬": [{"text": "[BTS News] '레드 마이크 멤버' 방탄소년단 뷔, 완벽 라이브로 귀환 뷰어스 반경림 기­자 tldkdhktp91@naver.com 방탄소년단(BTS) 뷔가 컴백 후 미국 뉴욕에서 열린 첫 무대에서 강렬한 퍼포먼스와 뛰어난 보컬로 글로벌 슈퍼스타의 존재감을 빛냈다.최근 방탄소년단은 미국 뉴욕 피어 17...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "뉴욕 무대 휩쓴 뷔, 강렬 퍼포먼스→아름다운 보컬..글로벌 팬 '환호' 방탄소년단(BTS) 뷔가 컴백 후 미국 뉴욕에서 열린 첫 무대에서 강렬한 퍼포먼스와 뛰어난 보컬로 존재감을 드러냈다. 방탄소년단은 지난 23일(현지시간) 미국 뉴욕 피어 17에서 열린 앨범 'ARIRANG' 발매 기념 이벤트...", "platform": "네이버 뉴스", "date": "2026-03-27", "sentiment": "positive"}], "강렬한 퍼포먼스": [{"text": "[BTS News] '레드 마이크 멤버' 방탄소년단 뷔, 완벽 라이브로 귀환 뷰어스 반경림 기­자 tldkdhktp91@naver.com 방탄소년단(BTS) 뷔가 컴백 후 미국 뉴욕에서 열린 첫 무대에서 강렬한 퍼포먼스와 뛰어난 보컬로 글로벌 슈퍼스타의 존재감을 빛냈다.최근 방탄소년단은 미국 뉴욕 피어 17...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "뉴욕 무대 휩쓴 뷔, 강렬 퍼포먼스→아름다운 보컬..글로벌 팬 '환호' 방탄소년단(BTS) 뷔가 컴백 후 미국 뉴욕에서 열린 첫 무대에서 강렬한 퍼포먼스와 뛰어난 보컬로 존재감을 드러냈다. 방탄소년단은 지난 23일(현지시간) 미국 뉴욕 피어 17에서 열린 앨범 'ARIRANG' 발매 기념 이벤트...", "platform": "네이버 뉴스", "date": "2026-03-27", "sentiment": "positive"}, {"text": "방탄소년단 지민, &quot;노란 머리 춤 잘추는 사람 누구냐&quot; 입덕 열풍 방탄소년단(BTS) 지민이 금발 장발과 강렬한 퍼포먼스로 컴백 직후 대중의 시선을 집중시키고 있다.... 미국 NBC '더 투나잇 쇼 스타링 지미 팰런'에 출연해 신곡 무대를 선보이며 글로벌 활동을 이어갔다. [톱스타뉴스=]", "platform": "네이버 뉴스", "date": "2026-03-25", "sentiment": "positive"}, {"text": "BTS의 강렬한 퍼포먼스 사진공동취재단 = 방탄소년단(BTS)이 21일 서울 광화문광장에서 'BTS 컴백 라이브: 아리랑' 발매 기념 컴백 공연을 하고 있다. 2026.3.21/뉴스1", "platform": "네이버 뉴스", "date": "2026-03-21", "sentiment": "positive"}], "깊어진 실력": [{"text": "BTS 진-플레이브-이채연-브브걸-Vergara, 아이돌픽 위클리 1위 [DA차트] 최근 BTS 완전체로 컴백한 진은 최근 컴백 무대에서 한층 깊어진 실력과 여유로운 무대 매너를 선보이며 연일 주목을 받고 있다. 또 진은 최근 기안84의 유튜브 채널 ‘인생84’ 등에 출연하며 소탈하고 친근한...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}], "논란": [{"text": "BTS 다큐 공개→방시혁 의장 디렉팅 논란 속 '아리랑' 빌보드 200 1위…&quot;... 이달 27일에는 넷플릭스를 통해 BTS 완전체 컴백 비하인드를 담은 약 90분 분량의 다큐멘터리 'BTS: 더 리턴'이 공개됐다. 해당 다큐멘터리에는 앨범 작업 과정에서 멤버들이 'BTS 2.0'이라는 새로운 방향성을 두고...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "negative"}, {"text": "[오늘의 딜 PICK] [영상] BTS컴백, 광화문 뒤흔들어…경제효과 vs 공익성... 무려 4년 만에 돌아온 BTS 완전체, 다들 무대 보셨나요?? 이번 복귀 무대 '아리랑'은 넷플릭스로 전 세계... 먼저, 첫날 400만 장을 판 BTS의 기록 경신이 어디까지 갈지 지켜봐야겠고요. 또 이번 공익성 논란을 계기로 민관...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "negative"}, {"text": "[AI 이슈트렌드] 트럼프 이란 협상·BTS 공연 논란 등 상위권 차지 AI타임스와 이스트에이드의 3월 넷째 주(3월 20일~26일) 이슈 분석 결과, 대규모 인명 피해를 낸 공장 화재 참사와 미·이란 전쟁, BTS 컴백을 둘러싼 각종 논란이 상위권을 차지했다. 이번 주 가장 높은 검색량을 기록한...", "platform": "네이버 뉴스", "date": "2026-03-28", "sentiment": "negative"}, {"text": "1500만 넘긴 '왕사남'...역대 3위인데 사실 1위입니다 ⓒ 빅히트뮤직 지난 21일 새앨범 &lt;아리랑&gt;을 들고 3년 9개월 만에 컴백한 BTS가 때아닌 화이트워싱(특정 인물·그룹·문화·사건을 단순화해 왜곡하는 행위) 논란에 휩싸였습니다. 문제가 된 건 소속사 산하레이블인 빅히트...", "platform": "네이버 뉴스", "date": "2026-03-27", "sentiment": "negative"}, {"text": "BTS 컴백 공연 날, 광화문광장은 과연 ‘광장’이었나 지난 21일 서울 광화문광장에서 열린 방탄소년단(BTS) ‘비티에스 컴백 라이브: 아리랑’ 공연을 둘러싼 논란이 계속 이어지고 있다. 대규모 경찰·행정 인력 투입을 두고 ‘과도한 행정력 낭비’와 ‘시민 권리 침해’라는...", "platform": "네이버 뉴스", "date": "2026-03-27", "sentiment": "negative"}, {"text": "광화문 물들인 BTS 컴백쇼부터 '논란 후 복귀' 배성우까지 [ST위클리] 《편집자주》 윤혜영 기자 - '또 새 역사' 방탄소년단, 전무후무한 광화문 컴백쇼(3월 21일) 그룹 방탄소년단(RM, 진, 슈가, 제이홉, 지민, 뷔, 정국)은 21일 오후 8시, 광화문 광장에서 'BTS 컴백 라이브: ARIRANG'(BTS THE COMEBACK...", "platform": "네이버 뉴스", "date": "2026-03-27", "sentiment": "negative"}], "실패": [{"text": "BTS 뷔 &quot;아버지는 실패, 나는 성공&quot;…아버지 대신 꿈 이뤘다 방탄소년단은 지난 20일 3년 9개월 만에 5집 ‘아리랑’을 발표하며 완전체 컴백했다. 서울 광화문 광장에서 컴백 기념 공연 ‘BTS 컴백 라이브: 아리랑’은 당일 하루 동안 전 세계 1840만명이 시청한 것으로 알려졌다.", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "negative"}, {"text": "“탤런트 준비하다 실패”…BTS 뷔, 아버지 꿈 대신 이뤘다 이튿날 서울 광화문 일대에서 ‘BTS 컴백 라이브: ARIRANG’을 개최하며 활동 신호탄을 쏘아올린 이들은 NBC 인기 프로그램 ‘더 투나잇 쇼 스타링 지미 팰런’에 출연하는 등 글로벌 행보를 이어가고 있다.", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "negative"}, {"text": "BTS 뷔 “아버지는 실패, 나는 성공”…父子의 ‘연예인 꿈’ 방탄소년단은 지난 20일 3년 9개월 만에 5집 ‘아리랑’을 발표하며 완전체 컴백했고, 이튿날인 21일 오후 8시 서울 광화문 광장에서 컴백 기념 공연 ‘BTS 컴백 라이브: 아리랑’을 진행했다. 이 라이브 공연은 당일 하루...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "negative"}, {"text": "방탄소년단 뷔 &quot;父, 대구 MBC FD 출신…연예인 꿈꿨지만 실패, 나는 된 ... 29일 유튜브 채널 '요정재형'에는 '안녕하세요 BTS 뷔(V)입니다. 잘 부탁드립니다!'라는 영상이 게재됐다. 이날... 뷔가 속한 방탄소년단은 지난 20일 정규 5집 '아리랑(ARIRANG)'으로 컴백했다. 뷔는 &quot;앨범 제목이 '아리랑'이지 그...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "negative"}, {"text": "BTS 뷔 &quot;父는 연예인 꿈꾸다 실패, 대구 MBC FD 출신&quot; (요정식탁) 29일 유튜브 요정재형 채널을 통해 '안녕하세요 BTS 뷔(V)입니다. 잘 부탁드립니다!'라는 제목의 영상이 게재됐다. 해당 영상에는 최근 정규 5집 '아리랑(ARIRANG)'으로 컴백한 방탄소년단 뷔가 게스트로 출연했다. 뷔는...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "negative"}, {"text": "&quot;BTS 진, 표정관리 실패한 건 처음&quot;…크레딧 홀로 빠지자 갑론을박 이어... 지난 21일 서울 광화문 광장에서 열린 컴백 공연은 당일 전 세계에서 1840만 명이 시청했다. 이들은 다음 달 9일부터 12일까지 경기 고양종합운동장 주경기장에서 단독 콘서트 'BTS WORLD TOUR ARIRANG'을 개최한다.", "platform": "네이버 뉴스", "date": "2026-03-26", "sentiment": "negative"}], "엄격한": [{"text": "방탄소년단 뷔, 멤버들 텃세는 없지만…“엄격한 제이홉 형, 분위기부터... 3월 29일 채널 '요정재형'에는 '안녕하세요 BTS 뷔(V)입니다. 잘 부탁드립니다!'라는 제목으로 영상이 게재됐다.... (컴백할 때까지) 그때까지 계속 연습하는 거다&quot;고 했다. 정재형은 &quot;연습할 때 누가 제일 엄격하니?&quot;라며...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "negative"}, {"text": "예상 밑돈 인파, 엄격한 통제, 질서정연 팬덤… BTS 공연 '무사고'로 마... 21일 열린 '방탄소년단(BTS) 컴백 라이브 아리랑'을 보러 전 세계 각지에서 날아온 팬덤 '아미'들은 응원봉을 흔들며 4년 만에 완전체로 한 무대에 선 멤버들을 뜨겁게 반겼다. 감격에 겨워 울먹이는 팬도 많았다. 새 앨범...", "platform": "네이버 뉴스", "date": "2026-03-21", "sentiment": "negative"}], "성공적": [{"text": "‘아틀라스와 공존, BTS의 복귀’ 매거진으로 본다 ‘컴백, BTS’ 섹션에서는 약 3년 9개월 만에 완전체로 복귀해 광화문 공연을 성공적으로 마친 BTS에 대해 다뤘다. 하이브는 한경협 회원사이기도 하다. 넷플릭스 프로그램 ‘흑백요리사2’에 출연한 박효남 셰프의...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "뉴욕 이어 서울까지…BTS 팬 2000명 한강에 모였다 글로벌 음원 플랫폼 스포티파이가 그룹 '방탄소년단'(BTS) 컴백을 기념한 글로벌 캠페인 '스윔사이드(SWIMSIDE)'를 성공적으로 마쳤다고 30일 밝혔다. 이번 캠페인은 음악 감상을 넘어 팬들이 온·오프라인에서 함께...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "한국이 BTS를 활용했다…상상 넘어선 성공적 복귀 BBC는 &quot;BTS의 컴백이 국가적 차원의 환영을 받고 있다&quot;며 &quot;이는 단순한 컴백 이상으로, 한국을 세계 음악 무대의 중심에 세우는 '문화적 힘'(Cultural Force)의 귀환&quot;이라고 보도했다. 또한 올해 최대 이벤트로 꼽힐 만하다고도...", "platform": "네이버 뉴스", "date": "2026-03-28", "sentiment": "positive"}, {"text": "[이성엽의 테크프론티어] 넷플릭스의 ‘BTS 중계’가 남긴 과제 넷플릭스가 190여 개국에 독점 생중계한 방탄소년단(BTS)의 완전체 컴백 공연이 성공적으로 마무리됐다. 서울 도심 한복판의 광화문광장을 무대로 한 초대형 이벤트로 한국 문화의 글로벌 영향력을 다시 한번 확인시켜준...", "platform": "네이버 뉴스", "date": "2026-03-28", "sentiment": "positive"}, {"text": "'BTS 리더' RM &quot;정국, 무슨 생각하는지 모르겠다&quot; 방탄소년단(BTS) 리더 RM이 막내 정국에 대한 솔직한 생각을 털어놨다. 지난 26일 공개된 유튜브 채널... 방탄소년단은 지난 20일 새 앨범 '아리랑(ARIRANG)'을 발매하며 약 3년 9개월 만에 완전체 컴백을 성공적으로 마쳤다.", "platform": "네이버 뉴스", "date": "2026-03-27", "sentiment": "positive"}, {"text": "유비파이, BTS 컴백 기념 뉴욕·서울 대규모 드론쇼 성공적 운영 유비파이 | 서울=한스경제 김종효 기자 | 유비파이는 서울과 미국 뉴욕에서 방탄소년단(BTS) 새 앨범 발매를 기념해 마련된 대규모 드론쇼를 성공적으로 진행했다고 27일 밝혔다. 뉴욕 브루클린 브리지 상공에서는 500대...", "platform": "네이버 뉴스", "date": "2026-03-27", "sentiment": "positive"}], "성황": [{"text": "BTS 컴백 기념 글로벌 이벤트 ‘SWIMSIDE’ 뉴욕 이어 한국서도 ‘성황’ 방탄소년단 컴백을 기념해 국내에서 3일 동안 진행한 글로벌 캠페인 ‘SWIMSIDE’를 30일 공개했다. 이번 캠페인은 지난 23일 미국 뉴욕 피어 17(Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한 막을 올렸다....", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "방탄소년단 지민, 체중 59.7kg 공개 지난 21일 광화문에서 컴백 공연을 마친 데 이어, 23일에는 미국 뉴욕 맨해튼 피어17에서 ‘스포티파이 X BTS : 스윔사이드’ 행사를 성황리에 마무리했다. 또한 오는 25일과 26일에는 미국 NBC의 인기 프로그램인 ‘더...", "platform": "네이버 뉴스", "date": "2026-03-25", "sentiment": "positive"}, {"text": "BTS 지민, 몸무게 59.7kg 인증…뷔와 운동 셀카 공개 방탄소년단은 21일 광화문 컴백 공연과 23일 미국 뉴욕 맨해튼 피어17에서 열린 ‘스포티파이 X BTS : 스윔사이드’ 행사까지 성황리에 마쳤다. 이어 방탄소년단은 25일과 26일 미국 NBC ‘더 투나잇 쇼 스타링 지미...", "platform": "네이버 뉴스", "date": "2026-03-25", "sentiment": "positive"}, {"text": "[속보] 하이브 VI 발동, 주가 14% 풀썩…최근 BTS 완전체 컴백 공연 성황... 한편 앞서 지난 21일 서울 광화문광장에서 열린 방탄소년단(BTS) 완전체 컴백 공연이 성황리에 마무리된 바... 책임은 투자자에게 있다는 점을 알려드립니다. 본지는 절대로 책임을 지지 않습니다.] ▮ CBC뉴스ㅣCBCNEWS", "platform": "네이버 뉴스", "date": "2026-03-23", "sentiment": "positive"}, {"text": "광화문에 '국뽕 차 올랐다'…공연 끝나고 청소한 아미들[노컷브이] 약 10만 명을 동원한 아이돌그룹 방탄소년단(BTS)의 공연이 21일 성황리에 마무리됐습니다. 행사가 끝난... ※CBS노컷뉴스는 여러분의 제보로 함께 세상을 바꿉니다. 각종 비리와 부당대우, 사건사고와 미담 등 모든...", "platform": "네이버 뉴스", "date": "2026-03-22", "sentiment": "positive"}, {"text": "보랏빛으로 물든 광화문…전 세계 환호로 가득 채운 'BTS 공연' 성료 달군 방탄소년단(BTS)의 완전체 컴백 공연이 성황리에 마무리됐다. 전 세계에서 모여든 팬덤 '아미(ARMY)'는... [ 경기신문 = 서혜주 기자 ] 광화문 일대에서 지난 21일 진행한 BTS의 공연이 성료됐다. (사진=연합뉴스)", "platform": "네이버 뉴스", "date": "2026-03-22", "sentiment": "positive"}], "글로벌 파트너십": [{"text": "[재계 투데이] 삼성전자, 방탄소년단과 글로벌 파트너십 발표 外 ◆삼성전자, 방탄소년단과 글로벌 파트너십 발표 삼성전자가 27일 하이브(HYBE)와 글로벌 파트너십을 발표하고 전 세계에서 펼쳐지는 방탄소년단의 컴백 콘서트인 BTS WORLD TOUR 아리랑(ARIRANG)에서 협업한다....", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "삼성전자, 갤럭시 S26 울트라로 BTS 월드투어 '아리랑' 실황 전달 삼성전자는 하이브(HYBE)와 글로벌 파트너십을 맺고 방탄소년단(BTS)의 컴백 공연인 BTS 월드 투어 '아리랑'에서 협업한다고 30일 밝혔다. 관객들이 쉽게 촬영하기 어려운 대규모 콘서트 현장의 다양한 순간과 분위기를...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "'갤럭시S26 울트라'로 BTS 월드투어 '아리랑' 중계 삼성전자가 그룹 방탄소년단의 컴백콘서트 BTS 월드투어 '아리랑'을 갤럭시S26 울트라로 촬영해 팬들에게 공유한다. 삼성전자는 지난 27일 하이브와 글로벌 파트너십을 발표하고, 다음달 고양을 시작으로 6월 부산, 7월...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "[산업 뉴스브리핑] &quot;집에서 키오스크 주문 연습&quot;… LG전자, 시니어 맞춤... 삼성전자는 하이브(HYBE)와 글로벌 파트너십을 맺고 전 세계에서 펼쳐지는 방탄소년단의 컴백 콘서트 'BTS WORLD TOUR ARIRANG(아리랑)'에서 협업한다. 현대차그룹은 국가적인 에너지 위기 극복을 위해 전 계열사 차원의...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "positive"}, {"text": "삼성전자, 방탄소년단 월드투어 '아리랑'과 글로벌 파트너십 발표 컨슈머타임스=곽민구 기자 | 삼성전자가 지난 27일 하이브(HYBE)와 글로벌 파트너십을 발표하고, 전 세계에서 펼쳐지는 방탄소년단의 컴백 콘서트인 BTS WORLD TOUR 'ARIRANG(아리랑)'에서 협업한다. 삼성전자는 이번...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "positive"}, {"text": "갤럭시-BTS, ‘아리랑 글로벌 투어’ 협력…콘서트 현장 울트라로 촬영 4년 만에 완전체로 컴백한 BTS가 삼성전자와 손을 잡고 콘서트 현장 영상을 전 세계에 갤럭시 폰으로 공유하기로 했다. 삼성전자와 하이브(HYBE)는 지난 27일 글로벌 파트너십을 발표하고 전 세계에서 펼쳐지는...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "positive"}], "열광": [{"text": "이 대통령, 에너지 위기 예방···전기 절약 당부 [외신에 비친 한국] AFP / 3.21 K팝의 제왕 BTS 컴백 콘서트···서울 열광 마지막으로 문화 소식 전해드립니다. 방탄소년단, BTS가 4년 만에 완전체로 돌아왔습니다. 지난 주말, 서울 광화문 일대를 뜨겁게 달궜는데요. 전 세계 팬들이 한 자리에...", "platform": "네이버 뉴스", "date": "2026-03-27", "sentiment": "positive"}, {"text": "'관리 끝판왕' BTS 지민…남자 몸무게가 59.7kg 광화문 컴백 공연으로 전 세계 팬들을 열광케 했습니다. 넷플릭스를 통해 전세계 190개국에 생중계된 이 공연은 1,840만명이 지켜본것으로 전해집니다. 컴백 공연을 마무리한 방탄소년단은 오는 4월 9일 경기...", "platform": "네이버 뉴스", "date": "2026-03-25", "sentiment": "positive"}, {"text": "[오목대] 뉴스에서 기억이 된 ‘호외’ 그러나 TV로 현장이 생중계되고, 인터넷으로 뉴스가 전달되고, 스마트폰으로 시간차 속보까지 전해지면서... 지난 주말, 세계를 열광시킨 방탄소년단(BTS)의 광화문 컴백 공연에서다. 공연이 열린 광화문, 거리를 가득...", "platform": "네이버 뉴스", "date": "2026-03-24", "sentiment": "positive"}, {"text": "BTS 광화문 인파에 ‘엥?’…“공무원 1.5만명 투입 과했다” 지적도 전세계 아미(방탄소년단 팬덤)들의 열광 속에 ‘방탄소년단(BTS) 컴백 공연’은 사고 없이 마무리됐다.... 전은숙 전공노 서울본부장은 연합뉴스와의 전화통화에서 “공공기관이 아닌 사기업에서 하는 공연까지...", "platform": "네이버 뉴스", "date": "2026-03-23", "sentiment": "positive"}, {"text": "[천지일보 영상뉴스] BTS 완전체 컴백… 광화문에 울려퍼진 아리랑 방탄소년단(BTS)이 마침내 완전체 7인으로 돌아왔습니다. 오늘(21일) 광화문 특설 무대에서 열린 BTS 컴백 라이브. 압도적인 퍼포먼스에 전 세계가 열광했습니다. 이번 공연은 3년 9개월만의 완전체 귀환이자, 정규 5집 K팝...", "platform": "네이버 뉴스", "date": "2026-03-22", "sentiment": "positive"}, {"text": "주요외신, 방탄소년단 콘서트 실시간 타전...&quot;&quot;K팝 거물 돌아왔다&quot; 21일(현지시간) 세계적인 K팝 그룹 방탄소년단의 컴백 공연이 시작되자 외신들도 현장 분위기를... 국제 뉴스로 다뤘다. AFP는 &quot;한국의 메가스타 BTS가 약 4년 만에 첫 무대를 펼치며 서울에서 수많은 관중을 열광시켰다...", "platform": "네이버 뉴스", "date": "2026-03-22", "sentiment": "positive"}], "들썩": [{"text": "“뉴욕이 들썩, 한강이 물들었다”…BTS ‘SWIMSIDE’ 글로벌 열기 글로벌 오디오·음원 스트리밍 플랫폼 스포티파이가 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인... 캠페인의 시작은 지난 23일 미국 뉴욕 피어 17에서 열린 ‘Spotify X BTS SWIMSIDE’였다. 스포티파이 내 방탄소년단...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "‘아미노믹스’로 들썩이는 서울 상권…광화문·명동보다 성수동서 ‘잭... 서울 상권이 방탄소년단(BTS)의 광화문광장 공연으로 이른바 ‘아미노믹스(Aminomics·BTS 팬덤의 소비)’ 효과를 누렸다. 특히 컴백 무대가 열린 종로구나 명동을 품은 중구보다 성수동이 위치한 성동구에서 ‘BTS...", "platform": "네이버 뉴스", "date": "2026-03-29", "sentiment": "positive"}, {"text": "BTS 컴백 무대, 팬덤 발길에 '관광 업계' 들썩 &quot; (촬영: 장경자 국민기자) 광화문에서 시작을 알린 BTS 월드투어는 오는 4월 9일부터 사흘간 고양종합운동장 주 경기장에서 열리는 '아리랑' 인 고양에 이어 6월 12부터 이틀 동안 부산에서 국내 공연이 진행돼 이번 컴백...", "platform": "네이버 뉴스", "date": "2026-03-28", "sentiment": "positive"}, {"text": "오롯이 남은 거장의 '암투병 서사'…이제는 보름달과 친구가 됐을까 지난주 BTS 컴백쇼 넷플릭스 전 세계 스트리밍과 사뭇 대조되서다. 조 단위 숫자가 난무하는 온갖 욕망의 떠들썩한 집결체를 바라보며 쌓인 피로가 생의 유한함에 관한 ‘일기’로 씻겨졌달까. (그는 BTS 슈가가 “가장...", "platform": "네이버 뉴스", "date": "2026-03-28", "sentiment": "positive"}, {"text": "[클래식] 클래식 음악의 아이콘들 | 예스24 지난 3월 21일, 광화문 광장에서 BTS 컴백 기념 공연이 열렸다. 도시 전체가 들썩이는 모습을 보며, BTS의 엄청난 인기와 팬덤을 다시금 실감함과 동시에 단순한 스타를 넘어 시대를 대표하는 아이콘이라는 생각이 들었다....", "platform": "네이버 뉴스", "date": "2026-03-27", "sentiment": "positive"}, {"text": "고양·부산부터 들썩…BTS 효과로 달아오른 아태 여행 시장 한편, 25일 넷플릭스에 따르면 21일 서울 광화문에서 전 세계에 생중계된 ‘BTS 컴백 라이브: 아리랑(ARIRANG)’은 약 1840만 명이 시청했다. 80개국에서 ‘톱 10’에 진입하고, 24개국에서 주간 순위 1위를 기록했다....", "platform": "네이버 뉴스", "date": "2026-03-27", "sentiment": "positive"}], "물들었다": [{"text": "“뉴욕이 들썩, 한강이 물들었다”…BTS ‘SWIMSIDE’ 글로벌 열기 글로벌 오디오·음원 스트리밍 플랫폼 스포티파이가 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인... 캠페인의 시작은 지난 23일 미국 뉴욕 피어 17에서 열린 ‘Spotify X BTS SWIMSIDE’였다. 스포티파이 내 방탄소년단...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "[현장]보랏빛 광화문, 한복 입은 아미 “BTS 흔들리지 말고 킵고잉!” 방탄소년단(BTS)의 귀환에 '대한민국의 심장'인 서울 광화문 광장이 보랏빛으로 물들었다. 방탄소년단은... 미국 시카고에서 온 메건(36)과 알렉사(24)는 “방탄소년단 새 앨범의 첫 공연을 볼 수 있다는 생각에 설렌다”고...", "platform": "네이버 뉴스", "date": "2026-03-21", "sentiment": "positive"}], "몰입형 경험": [{"text": "스포티파이X방탄소년단 'SWIMSIDE', 뉴욕 이어 한국서 몰입형 경험 선사 스포티파이(Spotify) 가 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인 'SWIMSIDE'의 대장정을 공개했다.... 이번 캠페인은 지난 23일 미국 뉴욕 피어 17 (Pier 17)에서 개최된 'Spotify X BTS SWIMSIDE'를 시작으로 화려한 막을...", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}, {"text": "스포티파이X방탄소년단 'SWIMSIDE', 뉴욕 이어 한국서 몰입형 경험 선사 이번 캠페인은 지난 23일 미국 뉴욕 피어 17 (Pier 17)에서 개최된 'Spotify X BTS SWIMSIDE'를 시작으로 화려한... 특히, 크루즈 운항 중 방탄소년단의 새 앨범 수록곡에 맞춘 프로젝션 미디어 아트가 펼쳐져 장관을 연출했다....", "platform": "네이버 뉴스", "date": "2026-03-30", "sentiment": "positive"}]};
+const CLUSTER_TEXTS   = {"컴백 성과": [{"text": "한류, 이젠 ‘글로벌 라이프스타일’ 중심으로 우뚝!…부정적 시각도 여... 한류 핵심 3대장 ‘음식·드라마·음악’ 1인당 월평균 소비 14.7시간·지출 16.6달러 부정적 영향으로 상업성·외부 요인 꼽혀 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 무료 복귀 공연 ‘BTS 컴백 라이브...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“영어 하는 목소리도 잘생겼다” BTS 뷔, 영어 공부 삼매경 한편 뷔는 최근 방탄소년단 완전체로 컴백해 글로벌한 관심을 얻고 있다. 미국 음악 전문 매체 빌보드에 따르면 방탄소년단의 정규 5집 ‘아리랑’(ARIRANG)은 메인 앨범차트 ‘빌보드 200’(4월 4일 자) 1위를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단(BTS), 3월 4주차 한터 주간차트 2관왕..독보적 인기 입증 한편, 방탄소년단(BTS / RM, 진, 슈가, 제이홉, 지민, 뷔, 정국)은 지난 20일 정규 5집 ‘ARIRANG(아리랑)’을 발매하며 3년 9개월 만에 완전체로 컴백했다. 소속사...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "2025개 폐파이프로 되살아난 신라의 종소리, APEC 이후 경주의 새로운 야... 29’ 속, 성덕대왕신종 맥놀이 현상 한원석 작가 ‘환영’ 작품과 ‘예술적 공명’ 전 세계적인 컴백 열풍을 일으키고 있는 BTS(방탄소년단)의 정규 5집 수록곡 ‘No. 29’가 화제인 가운데, 경주 보문관광단지에 설치된...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 넷플릭스 다큐 엔딩 'SWIM'스튜디오 영상 별도 공개하자 글로벌 팬덤... 넷플릭스가 BTS 다큐멘터리 《BTS: 더 리턴》의 피날레를 장식한 'SWIM' 스튜디오 라이브 영상을 별도... &quot;이런 곡으로 컴백한다고? 멋지지 않겠어?&quot;라며 분위기를 이끌었고, RM도 &quot;이제 우리도 어른스러운 분위기를 낼...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[재계 투데이] 삼성전자, 방탄소년단과 글로벌 파트너십 발표 外 ◆삼성전자, 방탄소년단과 글로벌 파트너십 발표 삼성전자가 27일 하이브(HYBE)와 글로벌 파트너십을 발표하고 전 세계에서 펼쳐지는 방탄소년단의 컴백 콘서트인 BTS WORLD TOUR 아리랑(ARIRANG)에서 협업한다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“수사 다 했는데 멈춰 있나”···방시혁 ‘부정거래’ 송치 지연 배경... BTS 컴백과 수사 지휘 라인 인사 등이 수사 일정에 영향을 미쳤다는 분석이다. 지난 1월29일 법무부가 실시한 검찰 인사에서 방 의장 수사를 담당하던 최상훈 서울남부지검 금융·증권범죄합동수사부 부부장검사는...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "삼성전자, 갤럭시 S26 울트라로 BTS 월드투어 '아리랑' 실황 전달 삼성전자는 하이브(HYBE)와 글로벌 파트너십을 맺고 방탄소년단(BTS)의 컴백 공연인 BTS 월드 투어 '아리랑'에서 협업한다고 30일 밝혔다. 관객들이 쉽게 촬영하기 어려운 대규모 콘서트 현장의 다양한 순간과 분위기를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘세계 1위 미남’ 뷔, 잘생긴 이 배우 때문에 데뷔 못할 뻔? “할머니가... 알고 보니 뷔의 아버지 또한 과거 연예인이 꿈이었다고. 아버지의 꿈을 이루게 된 것에 대해서도 기뻐한 뷔는 최근 3년 9개월 만에 BTS 완전체로 컴백해 국내외를 오가며 활발히 활동 중이다.", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS, 신보 '아리랑'으로 애플 뮤직(Apple Music)서 역대 최고 기록 세웠다 방탄소년단(BTS). 애플 뮤직(Apple Music) 그룹 방탄소년단(BTS)의 신보 '아리랑'(ARIRANG)이 발매와 동시에... 또 컴백 당일 7시간 동안 진행된 'ARMY Radio' 특별 방송을 통해 데뷔 초창기부터 현재까지 그룹의 여정을...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS '아리랑' 빌보드 정상 찍었다…통산 7번째 &quot;저희의 지금 공통점이 저희는 저희를 사랑한다는 것과 한국인이라는 것밖에 없는 것 같아요.&quot; 컴백과... [화면제공 빅히트 뮤직 넷플릭스 위버스] [영상편집 이채린] [그래픽 남진희] #BTS #빌보드 #방탄소년단...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS '아리랑', 英·美 메인 앨범 차트 1위 동시 석권 방탄소년단(BTS)빅히트 뮤직·넷플릭스 제공. 재판매 및 DB 금지) 그룹 방탄소년단(BTS)이 정규 5집... 방탄소년단은 '아리랑' 발표 다음날인 지난 21일 서울 광화문광장에서 컴백 무대를 가진 뒤, 미국으로 향해...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "한류, 음식·뷰티부터 캐릭터·공연까지 세계를 뒤흔든 방탄소년단(BTS) 광화문광장 공연 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 정규 5집 ‘아리랑’(ARIRANG) 발매를 기념해 무료 공연 ‘BTS 컴백 라이브: 아리랑’(BTS THE COMEBACK LIVE｜ARIRANG)을...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 컴백 주말, 광화문 카드사용 0.5%↓…외국인 결제는 74%↑ 반면 BTS 컴백 주말 3일간 외국인 소비는 급증했다. 이 기간 외국인 카드승인액은 약 660만원으로 74.3% 늘었다. 공연 당일은 120만원으로 1년 전보다 30.2% 줄었으나, 공연 전날(380만원)과 다음 날(160만원) 각각 141....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이, 방탄소년단 컴백 기념 캠페인 'SWIMSIDE' 뉴욕 이어 한국에... 스포티파이(Spotify)가 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인 ‘SWIMSIDE’의 대장정을 공개했다.... 이번 캠페인은 지난 23일 미국 뉴욕 피어 17 (Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 뷔 “아버지는 안되고 난 된 케이스, 연예인 꿈 대신 이뤘다” 한편 방탄소년단은 지난 20일 정규 5집 ‘아리랑’(ARIRANG)으로 컴백했으며 21일 서울 광화문 일대에서 ‘BTS 컴백 라이브: ARIRANG’을 열었다. ‘아리랑’은 지난 28일 영국 오피셜 앨범 차트 ‘톱 100’ 정상을 밟은 데 이어...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 뷔 “아버지는 안되고 나는 됐다…연예인 꿈 대신 이뤄” 지난 20일 정규 5집 ‘아리랑’을 발표하며 약 3년 9개월 만에 완전체로 컴백했다. 이튿날 서울 광화문 광장에서 열린 컴백 공연 ‘BTS 컴백 라이브: 아리랑’은 하루 동안 전 세계 약 1840만 명이 시청한 것으로 알려졌다.", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이·넷플, 'K-수혈'로 이용자 수 급증 지난 21일 서울 광화문 일대에서 진행된 'BTS 컴백 라이브: 아리랑(ARIRANG)'이 넷플릭스 단독으로 생중계된 영향이다. 공연이 열린 지난 21일 넷플릭스의 국내 일간활성이용자수(DAU)는 약 578만명으로 전날(약 369만명)...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 다큐 공개→방시혁 의장 디렉팅 논란 속 '아리랑' 빌보드 200 1위…&quot;... 이달 27일에는 넷플릭스를 통해 BTS 완전체 컴백 비하인드를 담은 약 90분 분량의 다큐멘터리 'BTS: 더 리턴'이 공개됐다. 해당 다큐멘터리에는 앨범 작업 과정에서 멤버들이 'BTS 2.0'이라는 새로운 방향성을 두고...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 뷔 &quot;아버지는 실패, 나는 성공&quot;…아버지 대신 꿈 이뤘다 방탄소년단은 지난 20일 3년 9개월 만에 5집 ‘아리랑’을 발표하며 완전체 컴백했다. 서울 광화문 광장에서 컴백 기념 공연 ‘BTS 컴백 라이브: 아리랑’은 당일 하루 동안 전 세계 1840만명이 시청한 것으로 알려졌다.", "platform": "네이버 뉴스", "date": "2026-03-30"}], "광화문 공연": [{"text": "한류, 이젠 ‘글로벌 라이프스타일’ 중심으로 우뚝!…부정적 시각도 여... 한류 핵심 3대장 ‘음식·드라마·음악’ 1인당 월평균 소비 14.7시간·지출 16.6달러 부정적 영향으로 상업성·외부 요인 꼽혀 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 무료 복귀 공연 ‘BTS 컴백 라이브...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 넷플릭스 다큐 엔딩 'SWIM'스튜디오 영상 별도 공개하자 글로벌 팬덤... 넷플릭스가 BTS 다큐멘터리 《BTS: 더 리턴》의 피날레를 장식한 'SWIM' 스튜디오 라이브 영상을 별도... &quot;이런 곡으로 컴백한다고? 멋지지 않겠어?&quot;라며 분위기를 이끌었고, RM도 &quot;이제 우리도 어른스러운 분위기를 낼...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[재계 투데이] 삼성전자, 방탄소년단과 글로벌 파트너십 발표 外 ◆삼성전자, 방탄소년단과 글로벌 파트너십 발표 삼성전자가 27일 하이브(HYBE)와 글로벌 파트너십을 발표하고 전 세계에서 펼쳐지는 방탄소년단의 컴백 콘서트인 BTS WORLD TOUR 아리랑(ARIRANG)에서 협업한다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "삼성전자, 갤럭시 S26 울트라로 BTS 월드투어 '아리랑' 실황 전달 삼성전자는 하이브(HYBE)와 글로벌 파트너십을 맺고 방탄소년단(BTS)의 컴백 공연인 BTS 월드 투어 '아리랑'에서 협업한다고 30일 밝혔다. 관객들이 쉽게 촬영하기 어려운 대규모 콘서트 현장의 다양한 순간과 분위기를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS '아리랑' 빌보드 정상 찍었다…통산 7번째 &quot;저희의 지금 공통점이 저희는 저희를 사랑한다는 것과 한국인이라는 것밖에 없는 것 같아요.&quot; 컴백과... [화면제공 빅히트 뮤직 넷플릭스 위버스] [영상편집 이채린] [그래픽 남진희] #BTS #빌보드 #방탄소년단...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS '아리랑', 英·美 메인 앨범 차트 1위 동시 석권 방탄소년단(BTS)빅히트 뮤직·넷플릭스 제공. 재판매 및 DB 금지) 그룹 방탄소년단(BTS)이 정규 5집... 방탄소년단은 '아리랑' 발표 다음날인 지난 21일 서울 광화문광장에서 컴백 무대를 가진 뒤, 미국으로 향해...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "한류, 음식·뷰티부터 캐릭터·공연까지 세계를 뒤흔든 방탄소년단(BTS) 광화문광장 공연 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 정규 5집 ‘아리랑’(ARIRANG) 발매를 기념해 무료 공연 ‘BTS 컴백 라이브: 아리랑’(BTS THE COMEBACK LIVE｜ARIRANG)을...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 컴백 주말, 광화문 카드사용 0.5%↓…외국인 결제는 74%↑ 반면 BTS 컴백 주말 3일간 외국인 소비는 급증했다. 이 기간 외국인 카드승인액은 약 660만원으로 74.3% 늘었다. 공연 당일은 120만원으로 1년 전보다 30.2% 줄었으나, 공연 전날(380만원)과 다음 날(160만원) 각각 141....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 뷔 “아버지는 안되고 난 된 케이스, 연예인 꿈 대신 이뤘다” 한편 방탄소년단은 지난 20일 정규 5집 ‘아리랑’(ARIRANG)으로 컴백했으며 21일 서울 광화문 일대에서 ‘BTS 컴백 라이브: ARIRANG’을 열었다. ‘아리랑’은 지난 28일 영국 오피셜 앨범 차트 ‘톱 100’ 정상을 밟은 데 이어...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 뷔 “아버지는 안되고 나는 됐다…연예인 꿈 대신 이뤄” 지난 20일 정규 5집 ‘아리랑’을 발표하며 약 3년 9개월 만에 완전체로 컴백했다. 이튿날 서울 광화문 광장에서 열린 컴백 공연 ‘BTS 컴백 라이브: 아리랑’은 하루 동안 전 세계 약 1840만 명이 시청한 것으로 알려졌다.", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이·넷플, 'K-수혈'로 이용자 수 급증 지난 21일 서울 광화문 일대에서 진행된 'BTS 컴백 라이브: 아리랑(ARIRANG)'이 넷플릭스 단독으로 생중계된 영향이다. 공연이 열린 지난 21일 넷플릭스의 국내 일간활성이용자수(DAU)는 약 578만명으로 전날(약 369만명)...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 다큐 공개→방시혁 의장 디렉팅 논란 속 '아리랑' 빌보드 200 1위…&quot;... 이달 27일에는 넷플릭스를 통해 BTS 완전체 컴백 비하인드를 담은 약 90분 분량의 다큐멘터리 'BTS: 더 리턴'이 공개됐다. 해당 다큐멘터리에는 앨범 작업 과정에서 멤버들이 'BTS 2.0'이라는 새로운 방향성을 두고...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 뷔 &quot;아버지는 실패, 나는 성공&quot;…아버지 대신 꿈 이뤘다 방탄소년단은 지난 20일 3년 9개월 만에 5집 ‘아리랑’을 발표하며 완전체 컴백했다. 서울 광화문 광장에서 컴백 기념 공연 ‘BTS 컴백 라이브: 아리랑’은 당일 하루 동안 전 세계 1840만명이 시청한 것으로 알려졌다.", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단 '아리랑' 빌보드200 정상 등극 앨범 발매 기념 무료 공연 'BTS 컴백 라이브: 아리랑'은 광화문 광장을 가득 메웠고, 스포티파이에서는 발매 첫날 전곡을 톱14에 올리는 기록을 세웠다. BTS 소속사 빅히트 뮤직은 &quot;아미와 함께 만들어 낸 성과&quot;라며...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단, ‘아리랑’ 빌보드 1위로 우려 지웠다 지난 21일 광화문 광장에서 진행된 ‘BTS 컴백 라이브: ARIRANG’에 경찰 추산 23만~26만명이 모일 거로 예측했으나, 실상 공연이 진행되자 실제 인파는 절반도 못 미치게 집계됐다. 서울시 실시간 인파 데이터에...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 컴백에도 '광화문 소비' 제자리…외국인·MZ만 웃었다 그룹 방탄소년단(BTS) 컴백 공연이 열린 주말, 서울 광화문 일대 소비는 기대만큼 늘지 않은 것으로 나타났다. 다만 외국인과 2030세대를 중심으로 소비 구조가 재편되며, 특정 업종과 계층에 한정된 '선별적 소비...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 특수 기대했는데…“광화문은 구경만” 카드 사용 ‘뚝’ 줄어든 이... 방탄소년단(BTS) 컴백 공연이 열린 주말, 서울 광화문 일대 카드 소비가 예상과 다른 흐름을 보였다. 전체 사용액은 사실상 제자리걸음에 머문 반면 외국인과 2030 세대를 중심으로 소비 구조만 뚜렷하게 재편된...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘아틀라스와 공존, BTS의 복귀’ 매거진으로 본다 ‘컴백, BTS’ 섹션에서는 약 3년 9개월 만에 완전체로 복귀해 광화문 공연을 성공적으로 마친 BTS에 대해 다뤘다. 하이브는 한경협 회원사이기도 하다. 넷플릭스 프로그램 ‘흑백요리사2’에 출연한 박효남 셰프의...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“탤런트 준비하다 실패”…BTS 뷔, 아버지 꿈 대신 이뤘다 이튿날 서울 광화문 일대에서 ‘BTS 컴백 라이브: ARIRANG’을 개최하며 활동 신호탄을 쏘아올린 이들은 NBC 인기 프로그램 ‘더 투나잇 쇼 스타링 지미 팰런’에 출연하는 등 글로벌 행보를 이어가고 있다.", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[이용웅 칼럼]비틀즈와 스위프트노믹스를 넘어 100조원의 엔진이 된 'BT... 그룹 BTS(방탄소년단)가 지난 21일 서울 광화문 광장에서 정규 5집 '아리랑'(ARIRANG) 발매를 기념해 무료 공연 'BTS 컴백 라이브: 아리랑'(BTS THE COMEBACK LIVE｜ARIRANG)을 열고 있다. / 사진=연합뉴스(빅히트뮤직·넷플릭스 제공)...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "앨범 & 멤버": [{"text": "“영어 하는 목소리도 잘생겼다” BTS 뷔, 영어 공부 삼매경 한편 뷔는 최근 방탄소년단 완전체로 컴백해 글로벌한 관심을 얻고 있다. 미국 음악 전문 매체 빌보드에 따르면 방탄소년단의 정규 5집 ‘아리랑’(ARIRANG)은 메인 앨범차트 ‘빌보드 200’(4월 4일 자) 1위를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단(BTS), 3월 4주차 한터 주간차트 2관왕..독보적 인기 입증 한편, 방탄소년단(BTS / RM, 진, 슈가, 제이홉, 지민, 뷔, 정국)은 지난 20일 정규 5집 ‘ARIRANG(아리랑)’을 발매하며 3년 9개월 만에 완전체로 컴백했다. 소속사...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "2025개 폐파이프로 되살아난 신라의 종소리, APEC 이후 경주의 새로운 야... 29’ 속, 성덕대왕신종 맥놀이 현상 한원석 작가 ‘환영’ 작품과 ‘예술적 공명’ 전 세계적인 컴백 열풍을 일으키고 있는 BTS(방탄소년단)의 정규 5집 수록곡 ‘No. 29’가 화제인 가운데, 경주 보문관광단지에 설치된...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 넷플릭스 다큐 엔딩 'SWIM'스튜디오 영상 별도 공개하자 글로벌 팬덤... 넷플릭스가 BTS 다큐멘터리 《BTS: 더 리턴》의 피날레를 장식한 'SWIM' 스튜디오 라이브 영상을 별도... &quot;이런 곡으로 컴백한다고? 멋지지 않겠어?&quot;라며 분위기를 이끌었고, RM도 &quot;이제 우리도 어른스러운 분위기를 낼...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[재계 투데이] 삼성전자, 방탄소년단과 글로벌 파트너십 발표 外 ◆삼성전자, 방탄소년단과 글로벌 파트너십 발표 삼성전자가 27일 하이브(HYBE)와 글로벌 파트너십을 발표하고 전 세계에서 펼쳐지는 방탄소년단의 컴백 콘서트인 BTS WORLD TOUR 아리랑(ARIRANG)에서 협업한다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "삼성전자, 갤럭시 S26 울트라로 BTS 월드투어 '아리랑' 실황 전달 삼성전자는 하이브(HYBE)와 글로벌 파트너십을 맺고 방탄소년단(BTS)의 컴백 공연인 BTS 월드 투어 '아리랑'에서 협업한다고 30일 밝혔다. 관객들이 쉽게 촬영하기 어려운 대규모 콘서트 현장의 다양한 순간과 분위기를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘세계 1위 미남’ 뷔, 잘생긴 이 배우 때문에 데뷔 못할 뻔? “할머니가... 알고 보니 뷔의 아버지 또한 과거 연예인이 꿈이었다고. 아버지의 꿈을 이루게 된 것에 대해서도 기뻐한 뷔는 최근 3년 9개월 만에 BTS 완전체로 컴백해 국내외를 오가며 활발히 활동 중이다.", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS, 신보 '아리랑'으로 애플 뮤직(Apple Music)서 역대 최고 기록 세웠다 방탄소년단(BTS). 애플 뮤직(Apple Music) 그룹 방탄소년단(BTS)의 신보 '아리랑'(ARIRANG)이 발매와 동시에... 또 컴백 당일 7시간 동안 진행된 'ARMY Radio' 특별 방송을 통해 데뷔 초창기부터 현재까지 그룹의 여정을...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS '아리랑' 빌보드 정상 찍었다…통산 7번째 &quot;저희의 지금 공통점이 저희는 저희를 사랑한다는 것과 한국인이라는 것밖에 없는 것 같아요.&quot; 컴백과... [화면제공 빅히트 뮤직 넷플릭스 위버스] [영상편집 이채린] [그래픽 남진희] #BTS #빌보드 #방탄소년단...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS '아리랑', 英·美 메인 앨범 차트 1위 동시 석권 방탄소년단(BTS)빅히트 뮤직·넷플릭스 제공. 재판매 및 DB 금지) 그룹 방탄소년단(BTS)이 정규 5집... 방탄소년단은 '아리랑' 발표 다음날인 지난 21일 서울 광화문광장에서 컴백 무대를 가진 뒤, 미국으로 향해...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "한류, 음식·뷰티부터 캐릭터·공연까지 세계를 뒤흔든 방탄소년단(BTS) 광화문광장 공연 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 정규 5집 ‘아리랑’(ARIRANG) 발매를 기념해 무료 공연 ‘BTS 컴백 라이브: 아리랑’(BTS THE COMEBACK LIVE｜ARIRANG)을...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이, 방탄소년단 컴백 기념 캠페인 'SWIMSIDE' 뉴욕 이어 한국에... 스포티파이(Spotify)가 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인 ‘SWIMSIDE’의 대장정을 공개했다.... 이번 캠페인은 지난 23일 미국 뉴욕 피어 17 (Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 뷔 “아버지는 안되고 난 된 케이스, 연예인 꿈 대신 이뤘다” 한편 방탄소년단은 지난 20일 정규 5집 ‘아리랑’(ARIRANG)으로 컴백했으며 21일 서울 광화문 일대에서 ‘BTS 컴백 라이브: ARIRANG’을 열었다. ‘아리랑’은 지난 28일 영국 오피셜 앨범 차트 ‘톱 100’ 정상을 밟은 데 이어...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 뷔 “아버지는 안되고 나는 됐다…연예인 꿈 대신 이뤄” 지난 20일 정규 5집 ‘아리랑’을 발표하며 약 3년 9개월 만에 완전체로 컴백했다. 이튿날 서울 광화문 광장에서 열린 컴백 공연 ‘BTS 컴백 라이브: 아리랑’은 하루 동안 전 세계 약 1840만 명이 시청한 것으로 알려졌다.", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이·넷플, 'K-수혈'로 이용자 수 급증 지난 21일 서울 광화문 일대에서 진행된 'BTS 컴백 라이브: 아리랑(ARIRANG)'이 넷플릭스 단독으로 생중계된 영향이다. 공연이 열린 지난 21일 넷플릭스의 국내 일간활성이용자수(DAU)는 약 578만명으로 전날(약 369만명)...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 다큐 공개→방시혁 의장 디렉팅 논란 속 '아리랑' 빌보드 200 1위…&quot;... 이달 27일에는 넷플릭스를 통해 BTS 완전체 컴백 비하인드를 담은 약 90분 분량의 다큐멘터리 'BTS: 더 리턴'이 공개됐다. 해당 다큐멘터리에는 앨범 작업 과정에서 멤버들이 'BTS 2.0'이라는 새로운 방향성을 두고...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 뷔 &quot;아버지는 실패, 나는 성공&quot;…아버지 대신 꿈 이뤘다 방탄소년단은 지난 20일 3년 9개월 만에 5집 ‘아리랑’을 발표하며 완전체 컴백했다. 서울 광화문 광장에서 컴백 기념 공연 ‘BTS 컴백 라이브: 아리랑’은 당일 하루 동안 전 세계 1840만명이 시청한 것으로 알려졌다.", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단 '아리랑' 빌보드200 정상 등극 앨범 발매 기념 무료 공연 'BTS 컴백 라이브: 아리랑'은 광화문 광장을 가득 메웠고, 스포티파이에서는 발매 첫날 전곡을 톱14에 올리는 기록을 세웠다. BTS 소속사 빅히트 뮤직은 &quot;아미와 함께 만들어 낸 성과&quot;라며...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단, ‘아리랑’ 빌보드 1위로 우려 지웠다 지난 21일 광화문 광장에서 진행된 ‘BTS 컴백 라이브: ARIRANG’에 경찰 추산 23만~26만명이 모일 거로 예측했으나, 실상 공연이 진행되자 실제 인파는 절반도 못 미치게 집계됐다. 서울시 실시간 인파 데이터에...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 신곡 'No. 29' 뜨자 경주 보문단지 설치미술 관심 급부상 컴백 열풍을 일으키고 있는 방탄소년단(BTS)의 정규 5집 수록곡 'No. 29'가 화제인 가운데 경주 보문관광단지에 설치된 대형 예술 작품 '환영(環影, Void Circle)'이 성덕대왕신종에 대한 완벽한 '예술적 오마주'를 이루며...", "platform": "네이버 뉴스", "date": "2026-03-30"}], "협업 & 캠페인": [{"text": "한류, 이젠 ‘글로벌 라이프스타일’ 중심으로 우뚝!…부정적 시각도 여... 한류 핵심 3대장 ‘음식·드라마·음악’ 1인당 월평균 소비 14.7시간·지출 16.6달러 부정적 영향으로 상업성·외부 요인 꼽혀 그룹 방탄소년단(BTS)이 21일 서울 광화문 광장에서 무료 복귀 공연 ‘BTS 컴백 라이브...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“영어 하는 목소리도 잘생겼다” BTS 뷔, 영어 공부 삼매경 한편 뷔는 최근 방탄소년단 완전체로 컴백해 글로벌한 관심을 얻고 있다. 미국 음악 전문 매체 빌보드에 따르면 방탄소년단의 정규 5집 ‘아리랑’(ARIRANG)은 메인 앨범차트 ‘빌보드 200’(4월 4일 자) 1위를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 넷플릭스 다큐 엔딩 'SWIM'스튜디오 영상 별도 공개하자 글로벌 팬덤... 넷플릭스가 BTS 다큐멘터리 《BTS: 더 리턴》의 피날레를 장식한 'SWIM' 스튜디오 라이브 영상을 별도... &quot;이런 곡으로 컴백한다고? 멋지지 않겠어?&quot;라며 분위기를 이끌었고, RM도 &quot;이제 우리도 어른스러운 분위기를 낼...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[재계 투데이] 삼성전자, 방탄소년단과 글로벌 파트너십 발표 外 ◆삼성전자, 방탄소년단과 글로벌 파트너십 발표 삼성전자가 27일 하이브(HYBE)와 글로벌 파트너십을 발표하고 전 세계에서 펼쳐지는 방탄소년단의 컴백 콘서트인 BTS WORLD TOUR 아리랑(ARIRANG)에서 협업한다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "삼성전자, 갤럭시 S26 울트라로 BTS 월드투어 '아리랑' 실황 전달 삼성전자는 하이브(HYBE)와 글로벌 파트너십을 맺고 방탄소년단(BTS)의 컴백 공연인 BTS 월드 투어 '아리랑'에서 협업한다고 30일 밝혔다. 관객들이 쉽게 촬영하기 어려운 대규모 콘서트 현장의 다양한 순간과 분위기를...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS '아리랑' 빌보드 정상 찍었다…통산 7번째 &quot;저희의 지금 공통점이 저희는 저희를 사랑한다는 것과 한국인이라는 것밖에 없는 것 같아요.&quot; 컴백과... [화면제공 빅히트 뮤직 넷플릭스 위버스] [영상편집 이채린] [그래픽 남진희] #BTS #빌보드 #방탄소년단...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS '아리랑', 英·美 메인 앨범 차트 1위 동시 석권 방탄소년단(BTS)빅히트 뮤직·넷플릭스 제공. 재판매 및 DB 금지) 그룹 방탄소년단(BTS)이 정규 5집... 방탄소년단은 '아리랑' 발표 다음날인 지난 21일 서울 광화문광장에서 컴백 무대를 가진 뒤, 미국으로 향해...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이, 방탄소년단 컴백 기념 캠페인 'SWIMSIDE' 뉴욕 이어 한국에... 스포티파이(Spotify)가 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인 ‘SWIMSIDE’의 대장정을 공개했다.... 이번 캠페인은 지난 23일 미국 뉴욕 피어 17 (Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이·넷플, 'K-수혈'로 이용자 수 급증 지난 21일 서울 광화문 일대에서 진행된 'BTS 컴백 라이브: 아리랑(ARIRANG)'이 넷플릭스 단독으로 생중계된 영향이다. 공연이 열린 지난 21일 넷플릭스의 국내 일간활성이용자수(DAU)는 약 578만명으로 전날(약 369만명)...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 다큐 공개→방시혁 의장 디렉팅 논란 속 '아리랑' 빌보드 200 1위…&quot;... 이달 27일에는 넷플릭스를 통해 BTS 완전체 컴백 비하인드를 담은 약 90분 분량의 다큐멘터리 'BTS: 더 리턴'이 공개됐다. 해당 다큐멘터리에는 앨범 작업 과정에서 멤버들이 'BTS 2.0'이라는 새로운 방향성을 두고...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "방탄소년단 '아리랑' 빌보드200 정상 등극 앨범 발매 기념 무료 공연 'BTS 컴백 라이브: 아리랑'은 광화문 광장을 가득 메웠고, 스포티파이에서는 발매 첫날 전곡을 톱14에 올리는 기록을 세웠다. BTS 소속사 빅히트 뮤직은 &quot;아미와 함께 만들어 낸 성과&quot;라며...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "‘아틀라스와 공존, BTS의 복귀’ 매거진으로 본다 ‘컴백, BTS’ 섹션에서는 약 3년 9개월 만에 완전체로 복귀해 광화문 공연을 성공적으로 마친 BTS에 대해 다뤘다. 하이브는 한경협 회원사이기도 하다. 넷플릭스 프로그램 ‘흑백요리사2’에 출연한 박효남 셰프의...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "“탤런트 준비하다 실패”…BTS 뷔, 아버지 꿈 대신 이뤘다 이튿날 서울 광화문 일대에서 ‘BTS 컴백 라이브: ARIRANG’을 개최하며 활동 신호탄을 쏘아올린 이들은 NBC 인기 프로그램 ‘더 투나잇 쇼 스타링 지미 팰런’에 출연하는 등 글로벌 행보를 이어가고 있다.", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "BTS 컴백 기념 글로벌 이벤트 ‘SWIMSIDE’ 뉴욕 이어 한국서도 ‘성황’ 방탄소년단 컴백을 기념해 국내에서 3일 동안 진행한 글로벌 캠페인 ‘SWIMSIDE’를 30일 공개했다. 이번 캠페인은 지난 23일 미국 뉴욕 피어 17(Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한 막을 올렸다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "뉴욕 이어 한강서도 ‘SWIMSIDE’…크루즈 타고 ‘아리랑’ 체험 글로벌 오디오·음원 스트리밍 플랫폼 스포티파이가 방탄소년단의 컴백을 기념해 마련한 ‘SWIMSIDE’가... 지난 23일 미국 뉴욕 피어 17 (Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한 막을 올렸다....", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "[이용웅 칼럼]비틀즈와 스위프트노믹스를 넘어 100조원의 엔진이 된 'BT... 그룹 BTS(방탄소년단)가 지난 21일 서울 광화문 광장에서 정규 5집 '아리랑'(ARIRANG) 발매를 기념해 무료 공연 'BTS 컴백 라이브: 아리랑'(BTS THE COMEBACK LIVE｜ARIRANG)을 열고 있다. / 사진=연합뉴스(빅히트뮤직·넷플릭스 제공)...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "뉴욕 이어 서울까지…BTS 팬 2000명 한강에 모였다 글로벌 음원 플랫폼 스포티파이가 그룹 '방탄소년단'(BTS) 컴백을 기념한 글로벌 캠페인 '스윔사이드(SWIMSIDE)'를 성공적으로 마쳤다고 30일 밝혔다. 이번 캠페인은 음악 감상을 넘어 팬들이 온·오프라인에서 함께...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "음반·음원·OTT까지…BTS ‘아리랑’이 쓴 글로벌 신기록 지난 21일 서울 광화문 광장에서 생중계된 ‘BTS 컴백 라이브 : 아리랑’(BTS THE COMEBACK LIVE : ARIRANG)은 전 세계 1840만명이 시청했다. 전 세계 190여 개국에 송출된 이 공연은 80개국에서 톱10에 진입하고, 24개국에서...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "스포티파이, 뉴욕 이어 ‘SWIMSIDE’ 한국서 진행…“BTS 컴백 기념 팬 ... 스포티파이(Spotify)는 방탄소년단 컴백을 기념해 진행한 글로벌 캠페인 ‘SWIMSIDE’의 대장정을... 이번 캠페인은 지난 23일 미국 뉴욕 피어 17 (Pier 17)에서 개최된 ‘Spotify X BTS SWIMSIDE’를 시작으로 화려한 막을...", "platform": "네이버 뉴스", "date": "2026-03-30"}, {"text": "'갤럭시S26 울트라'로 BTS 월드투어 '아리랑' 중계 삼성전자가 그룹 방탄소년단의 컴백콘서트 BTS 월드투어 '아리랑'을 갤럭시S26 울트라로 촬영해 팬들에게 공유한다. 삼성전자는 지난 27일 하이브와 글로벌 파트너십을 발표하고, 다음달 고양을 시작으로 6월 부산, 7월...", "platform": "네이버 뉴스", "date": "2026-03-30"}]};
+const COLORS = ['#38bdf8','#a78bfa','#34d399','#fbbf24','#f87171'];
+
+// ────────────────────────────────────────────────────────────────────────────
+// Universal modal
+// ────────────────────────────────────────────────────────────────────────────
+function openModal(title, items) {
+  document.getElementById('modal-title').textContent = title;
+  const body = document.getElementById('modal-body');
+  const PLAT_COLOR = {'네이버 뉴스':'#03c75a','YouTube 댓글':'#ff4444'};
+  body.innerHTML = items.length ? items.map(t => `
+    <div class="modal-item" style="border-left-color:${PLAT_COLOR[t.platform]||'#334155'}">
+      <div class="modal-item-meta">
+        <span style="color:${PLAT_COLOR[t.platform]||'#64748b'};font-weight:600">${t.platform}</span>
+        <span style="color:#475569">${t.date}</span>
+        ${t.sentiment==='positive' ? '<span style="color:#34d399">긍정</span>' : t.sentiment==='negative' ? '<span style="color:#f87171">부정</span>' : ''}
+      </div>
+      <div class="modal-item-text">${t.text}</div>
+    </div>`).join('') : '<div style="color:#475569;text-align:center;padding:40px">관련 텍스트가 없어요</div>';
+  document.getElementById('modal-overlay').classList.add('active');
+}
+
+function closeModal() { document.getElementById('modal-overlay').classList.remove('active'); }
+
+// Emotion chip click
+window.showEmotionTexts = (word, sentiment) => {
+  const items = EMOTION_TEXTS[word] || [];
+  openModal(`"${word}" 관련 실제 텍스트 (${items.length}건)`, items);
+};
+
+// ────────────────────────────────────────────────────────────────────────────
+// Word cloud toggle
+// ────────────────────────────────────────────────────────────────────────────
+window.toggleWordCloud = () => {
+  const barWrap = document.getElementById('chart-sentiment');
+  const wcWrap  = document.getElementById('wc-canvas-wrap');
+  const btn     = document.getElementById('wc-btn');
+  if (wcWrap.style.display === 'none' || !wcWrap.style.display) {
+    const clusters = CLUSTER_DATA.clusters || [];
+    const wordMap = {};
+    clusters.forEach(c => {
+      (c.keywords||[]).forEach(kw => { wordMap[kw] = (wordMap[kw]||0) + 3; });
+      (c.positive_emotion_words||[]).forEach(w => { wordMap[w] = (wordMap[w]||0) + 2; });
+      (c.negative_emotion_words||[]).forEach(w => { wordMap[w] = (wordMap[w]||0) + 1; });
+    });
+    (CLUSTER_DATA.edges||[]).forEach(e => {
+      wordMap[e.source] = (wordMap[e.source]||0) + (e.weight||1);
+      wordMap[e.target] = (wordMap[e.target]||0) + (e.weight||1)*0.5;
+    });
+    const wordList = Object.entries(wordMap).sort((a,b)=>b[1]-a[1]).slice(0,60);
+
+    const canvas = document.getElementById('wc-canvas');
+    canvas.width  = wcWrap.clientWidth || 600;
+    canvas.height = 280;
+    WordCloud(canvas, {
+      list: wordList,
+      gridSize: 8,
+      weightFactor: 12,
+      fontFamily: 'Apple SD Gothic Neo, sans-serif',
+      color: () => ['#38bdf8','#a78bfa','#34d399','#fbbf24','#f87171'][Math.floor(Math.random()*5)],
+      backgroundColor: 'transparent',
+      rotateRatio: 0.3,
+    });
+
+    barWrap.style.display = 'none';
+    wcWrap.style.display  = 'block';
+    btn.textContent = '📊 바 차트 보기';
+  } else {
+    barWrap.style.display = 'block';
+    wcWrap.style.display  = 'none';
+    btn.textContent = '☁️ 워드클라우드';
+  }
+};
+
+// ────────────────────────────────────────────────────────────────────────────
+// KPIs
+// ────────────────────────────────────────────────────────────────────────────
+(function() {
+  const clusters = CLUSTER_DATA.clusters || [];
+  const avgPos = clusters.length
+    ? (clusters.reduce((s,c) => s + (c.positive_ratio||0), 0) / clusters.length * 100).toFixed(1)
+    : 0;
+  document.getElementById('kpi-pos').textContent = avgPos + '%';
+  document.getElementById('kpi-spikes').textContent = (SPIKE_DATA.spike_dates||[]).length + '일';
+  document.getElementById('kpi-clusters').textContent = clusters.length + '개';
+})();
+
+// ────────────────────────────────────────────────────────────────────────────
+// Source bar
+// ────────────────────────────────────────────────────────────────────────────
+(function() {
+  const stats = CLUSTER_DATA.source_stats || {};
+  const total = Object.values(stats).reduce((a,b) => a+b, 0);
+  if (!total) return;
+
+  const palette = {'naver_news':'#03c75a','youtube_comment':'#ff4444','x_post':'#aaaaaa'};
+  const labels  = {'naver_news':'네이버 뉴스','youtube_comment':'YouTube 댓글','x_post':'X(트위터)'};
+
+  const bar = document.getElementById('source-bar');
+  const leg = document.getElementById('source-legend');
+
+  Object.entries(stats).forEach(([k,v]) => {
+    const pct = (v/total*100).toFixed(1);
+    const seg = document.createElement('div');
+    seg.style.cssText = `flex:${pct};background:${palette[k]||'#64748b'};transition:flex .5s`;
+    seg.title = `${labels[k]||k}: ${v}건 (${pct}%)`;
+    bar.appendChild(seg);
+
+    const item = document.createElement('span');
+    item.innerHTML = `<span class="source-dot" style="background:${palette[k]||'#64748b'}"></span>${labels[k]||k} ${v.toLocaleString()}건 (${pct}%)`;
+    leg.appendChild(item);
+  });
+})();
+
+// ────────────────────────────────────────────────────────────────────────────
+// Time-series (날짜별 실제 발행 기준)
+// ────────────────────────────────────────────────────────────────────────────
+(function() {
+  const ts = SPIKE_DATA.timeseries || [];
+  const spikeDates = new Set(SPIKE_DATA.spike_dates || []);
+  const dates  = ts.map(d => d.date);
+  const counts = ts.map(d => d.count);
+
+  // 출처별 시계열
+  const bySource = SPIKE_DATA.timeseries_by_source || {};
+  const sourceColors = {'naver_news':'#03c75a','youtube_comment':'#ff4444','x_post':'#aaaaaa'};
+  const sourceLabels = {'naver_news':'네이버 뉴스','youtube_comment':'YouTube 댓글','x_post':'X'};
+
+  const markPoints = ts
+    .filter(d => spikeDates.has(d.date))
+    .map(d => {
+      const report = (SPIKE_DATA.spike_reports||[]).find(r => r.date === d.date);
+      return {
+        coord: [d.date, d.count],
+        value: '⚡',
+        symbolSize: 40,
+        itemStyle: {color:'#f59e0b'},
+        label: {show:true, formatter:'⚡', fontSize:16},
+        tooltip: { formatter: report ? `${d.date}<br><b>${report.trigger}</b>` : d.date }
+      };
+    });
+
+  // 이동평균 선
+  const window3 = 3;
+  const movAvg = counts.map((_, i) => {
+    const slice = counts.slice(Math.max(0, i-window3+1), i+1);
+    return +(slice.reduce((a,b)=>a+b,0)/slice.length).toFixed(1);
+  });
+
+  // DataLab 검색어 트렌드 (있으면 보조 y축으로 표시)
+  const dlDates  = DATALAB_TREND.map(d => d.period);
+  const dlRatios = DATALAB_TREND.map(d => d.ratio);
+  const hasDataLab = dlDates.length > 0;
+
+  const legendData = ['전체 언급량','이동평균(3일)'];
+  if (hasDataLab) legendData.push('네이버 검색 관심도');
+
+  const series = [
+    {
+      name:'전체 언급량', type:'bar',
+      data: counts,
+      itemStyle: {
+        color: (params) => spikeDates.has(dates[params.dataIndex]) ? '#f59e0b' : '#38bdf8',
+        borderRadius: [4,4,0,0]
+      },
+      markPoint: { data: markPoints },
+      barMaxWidth: 40,
+      yAxisIndex: 0,
+    },
+    {
+      name:'이동평균(3일)', type:'line', data: movAvg,
+      lineStyle: {color:'#a78bfa', type:'dashed', width:2},
+      itemStyle: {color:'#a78bfa'}, symbol:'none', smooth:true,
+      yAxisIndex: 0,
+    },
+    ...(hasDataLab ? [{
+      name:'네이버 검색 관심도', type:'line',
+      data: dlDates.map(d => {
+        const idx = dates.indexOf(d);
+        return idx >= 0 ? dlRatios[dlDates.indexOf(d)] : null;
+      }),
+      lineStyle: {color:'#fb923c', width:2},
+      itemStyle: {color:'#fb923c'}, symbol:'circle', symbolSize:4,
+      smooth:true, yAxisIndex:1,
+      tooltip: {valueFormatter: v => v != null ? v + ' (지수)' : '-'}
+    }] : [])
+  ];
+
+  const yAxes = [
+    {type:'value', name:'건수', nameTextStyle:{color:'#64748b'}, axisLabel:{color:'#94a3b8'}, splitLine:{lineStyle:{color:'#1e3a5f'}}},
+    ...(hasDataLab ? [{
+      type:'value', name:'관심도', nameTextStyle:{color:'#fb923c'},
+      axisLabel:{color:'#fb923c', formatter:'{value}'},
+      splitLine:{show:false}, min:0, max:100,
+    }] : [])
+  ];
+
+  const chart = echarts.init(document.getElementById('chart-ts'));
+  chart.setOption({
+    backgroundColor:'transparent',
+    tooltip:{
+      trigger:'axis', backgroundColor:'#1e293b', borderColor:'#334155',
+      textStyle:{color:'#e2e8f0'},
+      formatter: (params) => {
+        const date = params[0].axisValue;
+        const report = (SPIKE_DATA.spike_reports||[]).find(r=>r.date===date);
+        let s = `<b>${date}</b><br>`;
+        params.forEach(p => {
+          if (p.value != null) s += `${p.marker}${p.seriesName}: <b>${p.value}</b>${p.seriesName.includes('관심도') ? '' : '건'}<br>`;
+        });
+        if (report) s += `<div style="margin-top:6px;color:#f59e0b;font-size:12px">⚡ ${report.trigger}</div>`;
+        return s;
+      }
+    },
+    legend:{data:legendData, textStyle:{color:'#94a3b8'}, top:0},
+    grid:{top:40, bottom:40, left:50, right: hasDataLab ? 60 : 20, containLabel:true},
+    xAxis:{type:'category', data:dates, axisLabel:{color:'#94a3b8', rotate:dates.length>15?30:0}, axisLine:{lineStyle:{color:'#334155'}}},
+    yAxis: yAxes,
+    series
+  });
+  window.addEventListener('resize', ()=>chart.resize());
+})();
+
+// ────────────────────────────────────────────────────────────────────────────
+// Sentiment bar + Emotion words
+// ────────────────────────────────────────────────────────────────────────────
+(function() {
+  const clusters = CLUSTER_DATA.clusters || [];
+  const labels = clusters.map(c => c.label);
+  const pos    = clusters.map(c => +(c.positive_ratio*100).toFixed(1));
+  const neg    = clusters.map(c => +(c.negative_ratio*100).toFixed(1));
+
+  const chart = echarts.init(document.getElementById('chart-sentiment'));
+  chart.setOption({
+    backgroundColor:'transparent',
+    tooltip:{
+      trigger:'axis', backgroundColor:'#1e293b', borderColor:'#334155',
+      textStyle:{color:'#e2e8f0'},
+      formatter: (params) => {
+        const ci = params[0].dataIndex;
+        const c  = clusters[ci];
+        const posWords = (c.positive_emotion_words||[]).join(', ') || '—';
+        const negWords = (c.negative_emotion_words||[]).join(', ') || '—';
+        return `<b>${c.label}</b><br>
+          긍정 ${pos[ci]}% | 부정 ${neg[ci]}%<br>
+          <span style="color:#34d399">긍정어: ${posWords}</span><br>
+          <span style="color:#f87171">부정어: ${negWords}</span>`;
+      }
+    },
+    legend:{data:['긍정','부정'], textStyle:{color:'#94a3b8'}, top:0},
+    grid:{top:30, left:20, right:20, bottom:10, containLabel:true},
+    xAxis:{type:'value', max:100, axisLabel:{color:'#94a3b8', formatter:'{value}%'}, splitLine:{lineStyle:{color:'#1e3a5f'}}},
+    yAxis:{type:'category', data:labels, axisLabel:{color:'#e2e8f0', width:100, overflow:'truncate'}},
+    series:[
+      {name:'긍정', type:'bar', stack:'s', data:pos, itemStyle:{color:'#34d399', borderRadius:[4,0,0,4]}},
+      {name:'부정', type:'bar', stack:'s', data:neg, itemStyle:{color:'#f87171', borderRadius:[0,4,4,0]}}
+    ]
+  });
+  window.addEventListener('resize',()=>chart.resize());
+
+  // Emotion word chips per cluster (clickable)
+  const container = document.getElementById('emotion-words');
+  clusters.forEach((c, i) => {
+    const row = document.createElement('div');
+    row.style.cssText = 'margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid #0f172a';
+    const posW = (c.positive_emotion_words||[]).map(w=>`<span class="chip chip-pos" style="cursor:pointer" onclick="showEmotionTexts('${w}','positive')">${w}</span>`).join('');
+    const negW = (c.negative_emotion_words||[]).map(w=>`<span class="chip chip-neg" style="cursor:pointer" onclick="showEmotionTexts('${w}','negative')">${w}</span>`).join('');
+    row.innerHTML = `
+      <div style="font-size:.8rem;font-weight:600;color:${COLORS[i%COLORS.length]};margin-bottom:6px">${c.label}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <div><div style="font-size:.7rem;color:#34d399;margin-bottom:4px">긍정 표현</div><div class="emotion-chips">${posW||'<span style="color:#475569;font-size:.75rem">없음</span>'}</div></div>
+        <div><div style="font-size:.7rem;color:#f87171;margin-bottom:4px">부정 표현</div><div class="emotion-chips">${negW||'<span style="color:#475569;font-size:.75rem">없음</span>'}</div></div>
+      </div>`;
+    container.appendChild(row);
+  });
+})();
+
+// ────────────────────────────────────────────────────────────────────────────
+// Pie + cluster stories
+// ────────────────────────────────────────────────────────────────────────────
+(function() {
+  const clusters = CLUSTER_DATA.clusters || [];
+  const pieData  = clusters.map((c,i) => ({
+    name: c.label,
+    value: Math.round((c.positive_ratio + c.negative_ratio) * 100),
+    itemStyle: {color: COLORS[i%COLORS.length]}
+  }));
+
+  const chart = echarts.init(document.getElementById('chart-pie'));
+  chart.setOption({
+    backgroundColor:'transparent',
+    tooltip:{trigger:'item', backgroundColor:'#1e293b', borderColor:'#334155', textStyle:{color:'#e2e8f0'}, formatter:'{b}<br>{d}%'},
+    legend:{orient:'vertical', right:0, textStyle:{color:'#94a3b8', fontSize:11}},
+    series:[{
+      type:'pie', radius:['38%','68%'], center:['38%','50%'],
+      data: pieData, label:{show:false},
+      emphasis:{itemStyle:{shadowBlur:10,shadowColor:'rgba(0,0,0,.5)'}}
+    }]
+  });
+  window.addEventListener('resize',()=>chart.resize());
+
+  // Pie click → modal
+  chart.on('click', (params) => {
+    const label = params.name;
+    const items = CLUSTER_TEXTS[label] || [];
+    openModal(`"${label}" 관련 대화 (${items.length}건)`, items);
+  });
+
+  // Per-cluster mini-story
+  const stContainer = document.getElementById('cluster-stories');
+  clusters.forEach((c,i) => {
+    const div = document.createElement('div');
+    div.style.cssText = `background:#0f172a;border-radius:8px;padding:10px 12px;border-left:3px solid ${COLORS[i%COLORS.length]}`;
+    const posEmoji = c.positive_ratio >= 0.5 ? '😊' : '😟';
+    div.innerHTML = `
+      <div style="font-size:.8rem;font-weight:600;color:${COLORS[i%COLORS.length]};margin-bottom:4px">${posEmoji} ${c.label}</div>
+      <div style="font-size:.75rem;color:#94a3b8;line-height:1.5">${(c.sample_texts||[]).slice(0,1).join('')}</div>`;
+    stContainer.appendChild(div);
+  });
+})();
+
+// ────────────────────────────────────────────────────────────────────────────
+// Knowledge Graph (interactive)
+// ────────────────────────────────────────────────────────────────────────────
+(function() {
+  const edges    = CLUSTER_DATA.edges || [];
+  const clusters = CLUSTER_DATA.clusters || [];
+
+  // Build node map
+  const nodeMap = {};
+  const edgeMap = {}; // node → [connected nodes]
+
+  edges.forEach(e => {
+    nodeMap[e.source] = nodeMap[e.source] || {name:e.source, value:0, category:0};
+    nodeMap[e.target] = nodeMap[e.target] || {name:e.target, value:0, category:0};
+    nodeMap[e.source].value += (e.weight||1);
+    nodeMap[e.target].value += (e.weight||1)*0.5;
+    if (!edgeMap[e.source]) edgeMap[e.source] = [];
+    if (!edgeMap[e.target]) edgeMap[e.target] = [];
+    edgeMap[e.source].push(e.target);
+    edgeMap[e.target].push(e.source);
+  });
+
+  // Assign cluster category
+  const kwToCluster = {};
+  clusters.forEach((c,ci) => {
+    (c.keywords||[]).forEach(kw => {
+      kwToCluster[kw] = ci;
+      if (!nodeMap[kw]) nodeMap[kw] = {name:kw, value:1, category:ci};
+      else nodeMap[kw].category = ci;
+    });
+  });
+
+  const nodes = Object.values(nodeMap).map(n => ({
+    ...n,
+    symbolSize: Math.min(55, Math.max(18, n.value * 4 + 18)),
+    itemStyle: {color: COLORS[n.category % COLORS.length]}
+  }));
+  const links = edges.map(e => ({source:e.source, target:e.target, value:e.weight||1}));
+  const categories = clusters.map((c,i) => ({name:c.label, itemStyle:{color:COLORS[i%COLORS.length]}}));
+
+  const chart = echarts.init(document.getElementById('chart-graph'));
+  chart.setOption({
+    backgroundColor:'transparent',
+    tooltip:{
+      trigger:'item', backgroundColor:'#1e293b', borderColor:'#334155',
+      textStyle:{color:'#e2e8f0'},
+      formatter: (p) => p.dataType==='node'
+        ? `<b>${p.name}</b><br>연결 수: ${(edgeMap[p.name]||[]).length}개`
+        : `${p.data.source} → ${p.data.target}`
+    },
+    legend:{data:categories.map(c=>c.name), textStyle:{color:'#94a3b8',fontSize:11}, top:6},
+    series:[{
+      type:'graph', layout:'force',
+      data:nodes, links, categories,
+      roam:true, draggable:true,
+      label:{show:true, position:'right', color:'#e2e8f0', fontSize:11},
+      lineStyle:{color:'#334155', curveness:0.15, opacity:0.6},
+      force:{repulsion:220, gravity:0.08, edgeLength:[60,180], layoutAnimation:true},
+      emphasis:{
+        focus:'adjacency',
+        itemStyle:{shadowBlur:12, shadowColor:'rgba(255,255,255,.2)'},
+        lineStyle:{width:3, color:'#38bdf8'}
+      }
+    }]
+  });
+
+  // Click handler
+  chart.on('click', {dataType:'node'}, (params) => {
+    const name    = params.name;
+    const related = [...new Set(edgeMap[name]||[])];
+    const ci      = kwToCluster[name] ?? nodeMap[name]?.category ?? 0;
+    const cluster = clusters[ci] || {};
+
+    // Highlight in graph
+    chart.dispatchAction({type:'focusNodeAdjacency', dataIndex: params.dataIndex});
+
+    // Update right panel
+    document.getElementById('graph-default').style.display = 'none';
+    const detail = document.getElementById('node-detail');
+    detail.classList.add('active');
+
+    document.getElementById('nd-name').textContent = name;
+    document.getElementById('nd-cluster').textContent =
+      `군집: ${cluster.label || '미분류'} · 연결 키워드 ${related.length}개`;
+
+    // Related chips
+    const relContainer = document.getElementById('nd-related');
+    relContainer.innerHTML = related.length
+      ? related.map(r => `<span class="related-chip" onclick="clickNode('${r}')">${r}</span>`).join('')
+      : '<span style="color:#475569;font-size:.8rem">연결 없음</span>';
+
+    // 실제 CSV 텍스트 (KEYWORD_TEXTS에서 조회)
+    const samples = document.getElementById('nd-samples');
+    const realTexts = KEYWORD_TEXTS[name] || [];
+    if (realTexts.length) {
+      const PLAT_COLOR = {'네이버 뉴스':'#03c75a','YouTube 댓글':'#ff4444','X(트위터)':'#aaaaaa'};
+      samples.innerHTML = realTexts.slice(0, 5).map(t => `
+        <div class="sample-text">
+          <span style="font-size:.68rem;color:${PLAT_COLOR[t.platform]||'#64748b'};font-weight:600;margin-right:6px">[${t.platform}]</span>
+          <span style="color:#64748b;font-size:.68rem">${t.date}</span>
+          <div style="margin-top:4px">${t.text}</div>
+        </div>`).join('');
+    } else {
+      samples.innerHTML = '<div style="color:#475569;font-size:.8rem">해당 키워드가 포함된 텍스트가 없어요</div>';
+    }
+
+    // Emotion words
+    const posW = (cluster.positive_emotion_words||[]);
+    const negW = (cluster.negative_emotion_words||[]);
+    document.getElementById('nd-emotions').innerHTML =
+      `<div style="margin-bottom:6px">${posW.map(w=>`<span class="chip chip-pos">${w}</span>`).join(' ')||'—'}</div>
+       <div>${negW.map(w=>`<span class="chip chip-neg">${w}</span>`).join(' ')||'—'}</div>`;
+  });
+
+  // Allow clicking related chips to navigate
+  window.clickNode = (name) => {
+    const idx = nodes.findIndex(n=>n.name===name);
+    if (idx>=0) chart.dispatchAction({type:'click', dataIndex:idx, dataType:'node', seriesIndex:0});
+  };
+
+  window.addEventListener('resize',()=>chart.resize());
+})();
+
+// ────────────────────────────────────────────────────────────────────────────
+// Spike reports (with outlier highlighting + insight)
+// ────────────────────────────────────────────────────────────────────────────
+(function() {
+  const reports = SPIKE_DATA.spike_reports || [];
+  const ts = SPIKE_DATA.timeseries || [];
+  if (!reports.length) return;
+  document.getElementById('spike-section').style.display = 'block';
+
+  // Compute outliers from timeseries counts on spike dates
+  const spikeCounts = reports.map(r => {
+    const t = ts.find(d=>d.date===r.date);
+    return t ? t.count : 0;
+  });
+  const mean = spikeCounts.reduce((a,b)=>a+b,0) / (spikeCounts.length||1);
+  const std  = Math.sqrt(spikeCounts.reduce((a,b)=>a+(b-mean)**2,0) / (spikeCounts.length||1));
+  const extremeThreshold = mean + 1.5*std;
+
+  // Insight synthesis
+  const triggers = reports.map(r=>r.trigger).filter(Boolean);
+  const keywordsAll = reports.flatMap(r=>r.keywords||[]);
+  const kwCount = {};
+  keywordsAll.forEach(k => kwCount[k] = (kwCount[k]||0)+1);
+  const topKw = Object.entries(kwCount).sort((a,b)=>b[1]-a[1]).slice(0,5).map(e=>e[0]);
+
+  const insightCard = document.createElement('div');
+  insightCard.className = 'insight-card';
+  insightCard.innerHTML = `
+    <div class="insight-title">🔍 폭증 패턴 종합 인사이트</div>
+    <div class="insight-item">총 ${reports.length}번의 언급 폭증 중 ${spikeCounts.filter(c=>c>extremeThreshold).length}건이 극단적 폭증(이동평균 대비 현저히 높음)으로 분류됩니다.</div>
+    <div class="insight-item">반복 등장 키워드: <strong style="color:#60a5fa">${topKw.join(', ')}</strong> — 이 키워드들이 폭증의 핵심 트리거입니다.</div>
+    <div class="insight-item">주요 트리거 패턴: ${triggers.slice(0,3).join(' / ')}</div>`;
+  document.getElementById('spike-list').appendChild(insightCard);
+
+  reports.forEach((r, i) => {
+    const count = spikeCounts[i];
+    const isExtreme = count > extremeThreshold;
+    const div = document.createElement('div');
+    div.className = 'spike-card' + (isExtreme ? ' extreme-spike' : '');
+    div.innerHTML = `
+      <div class="spike-date">📅 ${r.date} <span style="color:#94a3b8;font-size:.75rem">(${count.toLocaleString()}건)</span>
+        ${isExtreme ? '<span class="extreme-badge">극단적 폭증</span>' : ''}</div>
+      <div class="spike-trigger">⚡ ${r.trigger}</div>
+      <div class="spike-explain">${r.explanation}</div>
+      <div class="spike-keywords">${(r.keywords||[]).map(k=>`<span class="spike-kw">${k}</span>`).join('')}</div>`;
+    document.getElementById('spike-list').appendChild(div);
+  });
+})();
+</script>
+</body>
+</html>
